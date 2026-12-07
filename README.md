@@ -1,6 +1,6 @@
-# Cell Cited Pathology Lab (CCPL) - Backend API
+# New Sangam Diagnostic Centre - Backend API
 
-Production-ready backend for **Cell Cited Pathology Lab (CCPL)**, Barabanki.
+Production-ready backend for **New Sangam Diagnostic Centre**, Lucknow.
 Built with Node.js, Express.js, MongoDB Atlas, Mongoose, and Strict MVC Architecture.
 
 ---
@@ -38,7 +38,7 @@ The backend adheres strictly to the **MVC (Model-View-Controller)** pattern with
 ## 2. Folder Structure
 
 ```text
-Cell_cited_Backend/
+sangam-pathology-backend/
 │
 ├── src/
 │   ├── config/
@@ -171,15 +171,15 @@ All operational models carry `laboratoryId` to guarantee laboratory-level data i
 
 | # | Model | Collection | Primary Responsibility |
 |---|-------|------------|------------------------|
-| 1 | `Laboratory` | `laboratories` | Establishment credentials, letterhead/watermark assets, Barabanki registration. |
+| 1 | `Laboratory` | `laboratories` | Establishment credentials, letterhead/watermark assets, Lucknow registration. |
 | 2 | `User` | `users` | Staff credentials with bcrypt hashing and RBAC (`administrator`, `pathologist`, `technician`, `receptionist`, `billing`, `read-only auditor`). |
-| 3 | `Patient` | `patients` | Patient demographics (`CCPL-0001`), compound text search indexes on name and mobile. |
+| 3 | `Patient` | `patients` | Patient demographics (`SD-0001`), compound text search indexes on name and mobile. |
 | 4 | `Doctor` | `doctors` | Directory of referring clinicians (`DR-001`) with agreed referral percentage. |
 | 5 | `Test` | `tests` | Master catalogue of laboratory investigations with ranges, units, rates, alertable flags. |
 | 6 | `TestGroup` | `testgroups` | Predefined investigation panels (CBC, LFT, RFT, Lipid, Diabetes, Thyroid, etc.). |
-| 7 | `Report` | `reports` | Clinical investigation reports (`CCPL-R-0001`) with frozen patient and doctor snapshots. |
+| 7 | `Report` | `reports` | Clinical investigation reports (`SD-R-0001`) with frozen patient and doctor snapshots. |
 | 8 | `ReportItem` | Embedded / `reportitems` | Immutable clinical snapshot of test definition, pricing, observed value, and out-of-range flag. |
-| 9 | `Invoice` | `invoices` | Billing tax invoices (`CCPL/INV/0001`) linked to reports with balance tracking. |
+| 9 | `Invoice` | `invoices` | Billing tax invoices (`SD/INV/0001`) linked to reports with balance tracking. |
 | 10 | `Payment` | `payments` | Append-only payment ledger entries with methods (Cash, UPI, Card, Net Banking). |
 | 11 | `Document` | `documents` | PDF render requests and downloadable artifacts with audit trails. |
 | 12 | `AuditEvent` | `auditevents` | Append-only clinical and billing audit logs capturing actor, action, before/after JSON. |
@@ -278,13 +278,13 @@ npm run swagger
 
 ## 9. Environment Variables
 
-Create `.env` in the root of `Cell_cited_Backend`:
+Create `.env` in the root of `sangam-pathology-backend`:
 
 ```env
 PORT=5000
 NODE_ENV=development
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/cell_cited?retryWrites=true&w=majority
-JWT_SECRET=cell_cited_pathology_lab_super_secret_jwt_key_2026
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/sangam?retryWrites=true&w=majority
+JWT_SECRET=<generate-a-long-random-secret>
 JWT_EXPIRES_IN=1d
 CLIENT_URL=http://localhost:5173,http://localhost:3000
 ```
@@ -298,15 +298,45 @@ CLIENT_URL=http://localhost:5173,http://localhost:3000
 
 ### Installation
 ```bash
-cd Cell_cited_Backend
+cd sangam-pathology-backend
 npm install
 ```
 
-### Seed Default Database Records
-Seeds the default laboratory, administrator account (`admin` / `CCPL@2026`), pathologist, default referring doctors, and curated test catalogue:
+### Seed a fresh Sangam database
+
+Set `MONGODB_URI` to the intended Sangam database. Add `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` to the backend `.env` with a unique email and a strong password you choose. Set `SEED_PATHOLOGIST_EMAIL` and `SEED_PATHOLOGIST_PASSWORD` too if you need a pathologist account.
+
 ```bash
 npm run seed
 ```
+
+The seeder creates the New Sangam Diagnostic Centre laboratory (code `SD`) and any requested missing accounts. If the laboratory or accounts already exist, seeding keeps their stored details.
+
+### Debug login in Postman
+
+1. Restart the backend after editing `.env`. Send `GET http://localhost:5000/api/v1/health` and check `data.database.status` and `data.database.name`. For a fresh install, use a URI that explicitly names the intended database (for example, `/sangam` before the query string).
+2. Send `POST http://localhost:5000/api/v1/auth/login` with `Content-Type: application/json`. Use the account's email because copied databases can contain multiple accounts named `admin`.
+
+   ```json
+   {
+     "email": "your-sangam-admin@example.com",
+     "password": "your-account-password"
+   }
+   ```
+
+3. A `401` means the email or password did not match an active account. A `400` saying the laboratory does not exist means the password matched, but the account's `laboratoryId` failed to resolve. Open the running backend's database in Atlas or Compass and inspect `users` and `laboratories`. In mongosh on that database, the read-only check is
+
+   ```javascript
+   const user = db.users.findOne(
+     { email: "your-sangam-admin@example.com" },
+     { username: 1, isActive: 1, laboratoryId: 1 }
+   );
+   if (user) db.laboratories.findOne({ _id: user.laboratoryId }, { name: 1, code: 1 });
+   db.laboratories.findOne({ code: "SD" }, { name: 1, code: 1 });
+   ```
+
+4. If the reference is missing, check which records use the old ID (for example, `db.tests.countDocuments({ laboratoryId: user.laboratoryId })` and `db.testgroups.countDocuments({ laboratoryId: user.laboratoryId })`). For a missing laboratory with existing data, restore that laboratory from backup with its original `_id`. If the existing `SD` laboratory is the verified owner of those records, review the account and its linked data together before migrating them to that ID. Changing only the user reference leaves catalogue records under the old ID.
+5. After login returns `200`, send `GET http://localhost:5000/api/v1/me` with the returned `data.token` as a bearer token and confirm the laboratory name. The [Postman collection](postman/Sangam-Pathology.postman_collection.json) saves the token automatically.
 
 ### Generate Swagger Documentation
 ```bash
