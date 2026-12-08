@@ -1,3 +1,4 @@
+const { SANGAM_LABORATORY } = require('../constants/laboratory');
 const env = require('../config/env');
 const logger = require('../utils/logger');
 
@@ -26,7 +27,8 @@ const sendOtpEmail = async ({ toEmail, toName, otp }) => {
     expiry_minutes: 10,
     expiry: '10 minutes',
     message: `Your OTP for password reset is ${otp}. Valid for 10 minutes. Please do not share this OTP with anyone.`,
-    laboratory_name: 'Cell Cited Pathology Lab (CCPL)',
+    laboratory_name: SANGAM_LABORATORY.name,
+    laboratory_address: SANGAM_LABORATORY.address,
   };
 
   const payload = {
@@ -55,7 +57,7 @@ const sendOtpEmail = async ({ toEmail, toName, otp }) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'User-Agent': 'CellCitedPathology/1.0',
+        'User-Agent': 'SangamPathology/1.0',
       },
       body: JSON.stringify(payload),
     });

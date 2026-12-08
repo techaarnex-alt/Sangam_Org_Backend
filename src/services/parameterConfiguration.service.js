@@ -135,12 +135,21 @@ async function getFormulaPreviews(laboratoryId, rows) {
   }
   const entries = [...byKey.values()];
   const previews = {};
+  const recordsById = new Map(records.map((record) => [String(record._id), record]));
   for (const row of candidates) {
+    const config = configurations.find((item) => item.testId === row.bookableTestId &&
+      item.parameterId === (row.parameterDefId || 'primary'));
+    const binding = config?.approved?.formula;
+    const assigned = binding && recordsById.get(String(binding.formulaId));
+    const approved = assigned?.versions.find((version) => version.number === binding.version && version.approvedAt);
+    if (approved && assigned.activeVersion === binding.version && !row.resultConfig && !String(row.value ?? '').trim()) {
+      previews[String(row._id)] = { canApply: true, formulaId: String(assigned._id),
+        version: approved.number, definition: approved.definition };
+      continue;
+    }
     const match = matchFormulaTarget(row.testNameSnapshot, entries);
     if (!match) continue;
     const { record, version, definition } = match;
-    const config = configurations.find((item) => item.testId === row.bookableTestId &&
-      item.parameterId === (row.parameterDefId || 'primary'));
     const active = version?.approvedAt && version.number === record.activeVersion;
     const assignmentMessage = !active ? 'Approve and enable this formula in Formula Management.'
       : !config?.draft?.formula ? 'Assign this formula to this parameter and approve the configuration.'

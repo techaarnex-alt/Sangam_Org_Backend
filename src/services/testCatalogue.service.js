@@ -2,6 +2,7 @@ const { loadLinkedMasters, resolveParameterUnit, referenceId, parameterId } = re
 const mongoose = require('mongoose');
 const TestGroup = require('../models/TestGroup');
 const Test = require('../models/Test');
+const { shortNameOf, loadShortNameMasters, matchingShortNameMaster, resolvedShortName, withCatalogueShortNames, saveMasterShortName } = require('./catalogueShortNames.service');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
 const { logAuditEvent } = require('./audit.service');
@@ -124,8 +125,9 @@ const getCategories = async (laboratoryId) => {
  * Get tests for a specific category or All categories
  */
 const getCategoryTests = async (laboratoryId, categoryName, query = {}) => {
-  const page = Math.max(1, parseInt(query.page, 10) || 1);
-  const limit = query.limit !== undefined ? Math.max(0, parseInt(query.limit, 10)) : 25; // 0 means show all
+  const requestedPage = Math.max(1, parseInt(query.page, 10) || 1);
+  const parsedLimit = parseInt(query.limit, 10);
+  const limit = Number.isNaN(parsedLimit) || parsedLimit < 0 ? 25 : parsedLimit;
   const search = (query.search || '').trim().toLowerCase();
   const testTypeFilter = (query.testType || '').trim().toLowerCase();
   const statusFilter = (query.status || '').trim().toLowerCase();
@@ -137,15 +139,16 @@ const getCategoryTests = async (laboratoryId, categoryName, query = {}) => {
   }
 
   const groups = await TestGroup.find(groupFilter)
-    .sort({ order: 1, name: 1 })
+    .sort({ order: 1, name: 1, _id: 1 })
     .lean();
 
   let allTests = [];
 
-  groups.forEach((group) => {
+  const catalogue = await withCatalogueShortNames(laboratoryId, groups);
+  catalogue.forEach((group) => {
     const tests = Array.isArray(group.tests) ? group.tests : [];
     tests.forEach((t) => {
-      if (!t) return;
+      if (!t || typeof t !== 'object') return;
       allTests.push({
         ...t,
         id: String(t.id || t._id || ''),
@@ -165,7 +168,7 @@ const getCategoryTests = async (laboratoryId, categoryName, query = {}) => {
     allTests = allTests.filter((t) => {
       const name = (t.name || '').toLowerCase();
       const shortName = (t.shortName || '').toLowerCase();
-      const code = (t.code || '').toLowerCase();
+      const code = (t.code || t.testCode || '').toLowerCase();
       const cat = (t.category || '').toLowerCase();
       const unit = (t.unit || '').toLowerCase();
       const paramMatches = Array.isArray(t.parameters) && t.parameters.some((p) =>
@@ -202,11 +205,28 @@ const getCategoryTests = async (laboratoryId, categoryName, query = {}) => {
   });
 
   const totalItems = allTests.length;
+  const pages = limit > 0 ? Math.max(1, Math.ceil(totalItems / limit)) : 1;
+  const page = Math.min(requestedPage, pages);
   let paginatedTests = allTests;
 
   if (limit > 0) {
     const skip = (page - 1) * limit;
     paginatedTests = allTests.slice(skip, skip + limit);
+  }
+
+  if (query.parameterOptions === '1') {
+    const masters = await loadShortNameMasters(laboratoryId, paginatedTests);
+    paginatedTests = paginatedTests.map((test) => ({
+      id: test.id,
+      name: test.name,
+      shortName: test.shortName,
+      code: test.code || test.testCode,
+      category: test.category,
+      unit: test.unit,
+      referenceRange: test.referenceRange,
+      rate: test.rate,
+      linkedTestId: matchingShortNameMaster(test, masters)?._id || null,
+    }));
   }
 
   return {
@@ -215,7 +235,7 @@ const getCategoryTests = async (laboratoryId, categoryName, query = {}) => {
       page,
       limit,
       total: totalItems,
-      pages: limit > 0 ? Math.ceil(totalItems / limit) : 1,
+      pages,
     },
   };
 };
@@ -228,7 +248,7 @@ const getTestById = async (laboratoryId, testId) => {
     throw ApiError.badRequest('Test ID is required');
   }
 
-  const groups = await TestGroup.find(buildLabFilter(laboratoryId)).lean();
+  const groups = await TestGroup.find(buildLabFilter(laboratoryId)).sort({ laboratoryId: -1 }).lean();
 
   let foundTest = null;
   let foundGroup = null;
@@ -252,6 +272,10 @@ const getTestById = async (laboratoryId, testId) => {
   // Populate parameter links from `tests` collection
   const parameters = Array.isArray(foundTest.parameters) ? [...foundTest.parameters] : [];
   const linkedTestsMap = await loadLinkedMasters(laboratoryId, parameters.map((parameter) => parameter.testId));
+  const masters = await loadShortNameMasters(
+    laboratoryId,
+    foundGroup.laboratoryId && shortNameOf(foundTest.shortName) ? [] : [foundTest]
+  );
 
   const populatedParameters = parameters.map((p, idx) => {
     const linkedId = referenceId(p.testId) || null;
@@ -277,6 +301,8 @@ const getTestById = async (laboratoryId, testId) => {
 
   return {
     ...foundTest,
+    laboratoryId: foundGroup.laboratoryId || null,
+    shortName: resolvedShortName(foundGroup, foundTest, masters),
     id: String(foundTest.id || foundTest._id),
     _id: String(foundTest._id || foundTest.id),
     category: foundGroup.name,
@@ -291,8 +317,9 @@ const getTestById = async (laboratoryId, testId) => {
  * Create a new test in a specific category
  */
 const createTest = async (laboratoryId, categoryName, testData, user = null, req = null) => {
+  if (!laboratoryId) throw ApiError.badRequest('A laboratory is required to create a catalogue test.');
   const group = await TestGroup.findOne(
-    buildLabFilter(laboratoryId, { name: new RegExp(`^${categoryName.trim()}$`, 'i') })
+    { laboratoryId, name: new RegExp(`^${categoryName.trim()}$`, 'i') }
   );
 
   if (!group) {
@@ -325,7 +352,7 @@ const createTest = async (laboratoryId, categoryName, testData, user = null, req
     _id: newId,
     order: testData.order !== undefined ? Number(testData.order) : maxOrder + 1,
     name: (testData.name || '').trim(),
-    shortName: (testData.shortName || '').trim(),
+    shortName: shortNameOf(testData.shortName),
     code: (testData.code || '').trim().toUpperCase(),
     testType: testData.testType || (formattedParameters.length > 1 ? 'multi_parameter' : 'single_parameter'),
     unit: testData.unit || '',
@@ -372,8 +399,10 @@ const createTest = async (laboratoryId, categoryName, testData, user = null, req
 /**
  * Update an existing test in the catalogue
  */
-const updateTest = async (laboratoryId, testId, updateData, user = null, req = null) => {
-  const groups = await TestGroup.find(buildLabFilter(laboratoryId));
+const updateCatalogueTest = async (laboratoryId, testId, updateData, user, req, session) => {
+  const query = TestGroup.find(buildLabFilter(laboratoryId)).sort({ laboratoryId: -1 });
+  if (session) query.session(session);
+  const groups = await query;
 
   let sourceGroup = null;
   let testIndex = -1;
@@ -395,15 +424,68 @@ const updateTest = async (laboratoryId, testId, updateData, user = null, req = n
   }
 
   const existingTest = sourceGroup.tests[testIndex];
+  const submittedName = shortNameOf(updateData.shortName);
+  const onlyShortName = Object.keys(updateData).length === 1 && 'shortName' in updateData;
+  const masters = 'shortName' in updateData || !shortNameOf(existingTest.shortName)
+    ? await loadShortNameMasters(laboratoryId, [existingTest], session)
+    : new Map();
+  const master = matchingShortNameMaster(existingTest, masters);
+  const previousName = resolvedShortName(sourceGroup, existingTest, masters);
+
+  if (onlyShortName) {
+    if (!submittedName && previousName) throw ApiError.badRequest('Enter a short name to replace the existing value.');
+    const result = { ...existingTest, shortName: submittedName, laboratoryId: sourceGroup.laboratoryId || null, category: sourceGroup.name, categoryId: String(sourceGroup._id) };
+    if (!submittedName) return result;
+    if (!sourceGroup.laboratoryId && !master) {
+      throw ApiError.conflict('This shared test has no verified laboratory record for its short name.');
+    }
+    if (sourceGroup.laboratoryId) {
+      await TestGroup.updateOne(
+        { _id: sourceGroup._id, laboratoryId },
+        { $set: { ['tests.' + testIndex + '.shortName']: submittedName } },
+        { session, timestamps: false }
+      );
+    }
+    if (master) {
+      await saveMasterShortName(master, submittedName, session);
+    }
+    await logAuditEvent({
+      laboratoryId,
+      actorId: user?._id,
+      actorRole: user?.role,
+      entityType: 'CATALOGUE_TEST',
+      entityId: testId,
+      action: 'UPDATE',
+      beforeJson: { shortName: previousName },
+      afterJson: { shortName: submittedName },
+      req,
+      session,
+    });
+    return result;
+  }
+
+  if (submittedName && !sourceGroup.laboratoryId) {
+    throw ApiError.conflict('Save the short name separately for a shared catalogue test.');
+  }
   const targetCategoryName = updateData.category ? updateData.category.trim() : sourceGroup.name;
   const isMovingCategory = targetCategoryName.toLowerCase() !== sourceGroup.name.toLowerCase();
+  if (isMovingCategory && submittedName) {
+    throw ApiError.badRequest('Save the short name separately from a category change.');
+  }
 
-  // Prepare updated test object
-  const formattedParameters = Array.isArray(updateData.parameters)
-    ? updateData.parameters.map((p, idx) => ({
+  // Preserve stored parameter configuration when the editor only appends rows.
+  const { appendParameters, ...testUpdates } = updateData;
+  const existingParameters = existingTest.parameters || [];
+  const appending = Array.isArray(appendParameters);
+  const lastParameterOrder = appending
+    ? existingParameters.reduce((last, parameter) => Math.max(last, Number(parameter.order) || 0), existingParameters.length)
+    : 0;
+  const incomingParameters = appending ? appendParameters : updateData.parameters;
+  const formattedParameters = Array.isArray(incomingParameters)
+    ? incomingParameters.map((p, idx) => ({
         id: String(p.id || p._id || new mongoose.Types.ObjectId()),
         _id: String(p._id || p.id || new mongoose.Types.ObjectId()),
-        order: p.order !== undefined ? p.order : idx + 1,
+        order: appending ? lastParameterOrder + idx + 1 : p.order ?? idx + 1,
         name: p.name || '',
         testId: p.testId ? (mongoose.isValidObjectId(p.testId) ? new mongoose.Types.ObjectId(p.testId) : p.testId) : null,
         unit: p.unit || '',
@@ -418,11 +500,11 @@ const updateTest = async (laboratoryId, testId, updateData, user = null, req = n
 
   const updatedTest = {
     ...existingTest,
-    ...updateData,
+    ...testUpdates,
     id: String(existingTest.id || existingTest._id),
     _id: String(existingTest._id || existingTest.id),
     name: updateData.name !== undefined ? updateData.name.trim() : existingTest.name,
-    shortName: updateData.shortName !== undefined ? updateData.shortName.trim() : existingTest.shortName,
+    shortName: submittedName || existingTest.shortName,
     code: updateData.code !== undefined ? updateData.code.trim().toUpperCase() : existingTest.code,
     testType: updateData.testType || existingTest.testType,
     unit: updateData.unit !== undefined ? updateData.unit : existingTest.unit,
@@ -436,19 +518,26 @@ const updateTest = async (laboratoryId, testId, updateData, user = null, req = n
     orderable: updateData.orderable !== undefined ? Boolean(updateData.orderable) : existingTest.orderable,
     order: updateData.order !== undefined ? Number(updateData.order) : existingTest.order,
     note: updateData.note !== undefined ? updateData.note : existingTest.note,
-    parameters: formattedParameters,
+    parameters: appending ? [...existingParameters, ...formattedParameters] : formattedParameters,
     updatedAt: new Date(),
   };
+
+  if (submittedName && master) {
+    if (updatedTest.code !== existingTest.code) {
+      throw ApiError.badRequest('Save the short name separately from a test code change.');
+    }
+    await saveMasterShortName(master, submittedName, session);
+  }
 
   if (isMovingCategory) {
     // Remove from source group
     sourceGroup.tests.splice(testIndex, 1);
-    await sourceGroup.save();
+    await sourceGroup.save({ session });
 
     // Add to target group
     const targetGroup = await TestGroup.findOne(
       buildLabFilter(laboratoryId, { name: new RegExp(`^${targetCategoryName}$`, 'i') })
-    );
+    ).session(session);
 
     if (!targetGroup) {
       throw ApiError.notFound(`Target category '${targetCategoryName}' not found`);
@@ -457,7 +546,7 @@ const updateTest = async (laboratoryId, testId, updateData, user = null, req = n
     const maxOrder = (targetGroup.tests || []).reduce((max, t) => Math.max(max, t.order || 0), 0);
     updatedTest.order = maxOrder + 1;
     targetGroup.tests.push(updatedTest);
-    await targetGroup.save();
+    await targetGroup.save({ session });
 
     const targetLabId = laboratoryId || sourceGroup.laboratoryId;
     if (targetLabId) {
@@ -472,11 +561,14 @@ const updateTest = async (laboratoryId, testId, updateData, user = null, req = n
         afterJson: { category: targetGroup.name },
         reason: `Moved test '${updatedTest.name}' from '${sourceGroup.name}' to '${targetGroup.name}'`,
         req,
+        session,
       });
     }
 
     return {
       ...updatedTest,
+      laboratoryId: targetGroup.laboratoryId || null,
+      shortName: shortNameOf(updatedTest.shortName) || previousName,
       category: targetGroup.name,
       categoryId: String(targetGroup._id),
     };
@@ -490,11 +582,11 @@ const updateTest = async (laboratoryId, testId, updateData, user = null, req = n
         laboratoryId,
       });
       cloned.tests[testIndex] = updatedTest;
-      await cloned.save();
+      await cloned.save({ session });
       groupToSave = cloned;
     } else {
       sourceGroup.tests[testIndex] = updatedTest;
-      await sourceGroup.save();
+      await sourceGroup.save({ session });
     }
 
     const targetLabId = laboratoryId || groupToSave.laboratoryId;
@@ -510,15 +602,28 @@ const updateTest = async (laboratoryId, testId, updateData, user = null, req = n
         afterJson: updatedTest,
         reason: `Updated test '${updatedTest.name}'`,
         req,
+        session,
       });
     }
 
     return {
       ...updatedTest,
+      laboratoryId: groupToSave.laboratoryId || null,
+      shortName: shortNameOf(updatedTest.shortName) || previousName,
       category: sourceGroup.name,
       categoryId: String(sourceGroup._id),
     };
   }
+};
+
+const updateTest = async (laboratoryId, testId, updateData, user = null, req = null) => {
+  if (!shortNameOf(updateData.shortName) && !Array.isArray(updateData.appendParameters)) {
+    return updateCatalogueTest(laboratoryId, testId, updateData, user, req, null);
+  }
+  if (!laboratoryId) throw ApiError.badRequest('A laboratory is required to update this catalogue test.');
+  return mongoose.connection.transaction((session) =>
+    updateCatalogueTest(laboratoryId, testId, updateData, user, req, session)
+  );
 };
 
 /**

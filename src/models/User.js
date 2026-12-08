@@ -49,6 +49,7 @@ const userSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    passwordChangedAt: { type: Date },
     lastLoginAt: {
       type: Date,
     },
@@ -71,6 +72,7 @@ userSchema.index({ email: 1 });
 
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
+  this.passwordChangedAt = new Date();
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
 });

@@ -1,18 +1,19 @@
 const swaggerJsDoc = require('swagger-jsdoc');
 const path = require('path');
+const { SANGAM_LABORATORY } = require('../constants/laboratory');
 const env = require('./env');
 
 const swaggerOptions = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'Cell Cited Pathology Lab (CCPL) API',
+      title: `${SANGAM_LABORATORY.name} API`,
       version: '1.0.0',
       description:
-        'Production-ready REST API for Cell Cited Pathology Lab (CCPL) Barabanki. Features role-based access control, tenant isolation, clinical immutability, frozen referral snapshots, and audit logging.',
+        `REST API for ${SANGAM_LABORATORY.name}. Features role-based access control, tenant isolation, clinical immutability, frozen referral snapshots, and audit logging.`,
       contact: {
-        name: 'Cell Cited Pathology Lab',
-        email: 'ccpath11@gmail.com',
+        name: SANGAM_LABORATORY.name,
+        email: SANGAM_LABORATORY.email,
       },
     },
     servers: [
@@ -70,13 +71,13 @@ const swaggerOptions = {
           required: ['username', 'password'],
           properties: {
             username: { type: 'string', example: 'admin' },
-            password: { type: 'string', example: 'CCPL@2026' },
+            password: { type: 'string', example: '<your-password>' },
           },
         },
         ForgetPasswordRequest: {
           type: 'object',
           properties: {
-            email: { type: 'string', format: 'email', example: 'admin@cellcited.com' },
+            email: { type: 'string', format: 'email', example: 'admin@example.com' },
             username: { type: 'string', example: 'admin' },
           },
         },
@@ -84,7 +85,7 @@ const swaggerOptions = {
           type: 'object',
           required: ['otp', 'newPassword'],
           properties: {
-            email: { type: 'string', format: 'email', example: 'admin@cellcited.com' },
+            email: { type: 'string', format: 'email', example: 'admin@example.com' },
             username: { type: 'string', example: 'admin' },
             otp: { type: 'string', example: '123456' },
             newPassword: { type: 'string', minLength: 6, example: 'NewSecret@2026' },
@@ -99,8 +100,8 @@ const swaggerOptions = {
             age: { type: 'number', example: 23 },
             ageUnit: { type: 'string', enum: ['Years', 'Months', 'Days'], example: 'Years' },
             gender: { type: 'string', enum: ['Male', 'Female', 'Other'], example: 'Male' },
-            mobile: { type: 'string', example: '9554448906' },
-            address: { type: 'string', example: 'Shop No. 17, City Trade Centre, Barabanki' },
+            mobile: { type: 'string', example: '9000000000' },
+            address: { type: 'string', example: 'Example patient address, Lucknow' },
             doctorId: { type: 'string', example: '673d32847a9ef02bc4501a1e' },
             testGroupIds: { type: 'array', items: { type: 'string' }, example: ['cbc', 'diabetes'] },
             testIds: { type: 'array', items: { type: 'string' }, example: [] },
@@ -110,10 +111,10 @@ const swaggerOptions = {
           type: 'object',
           required: ['name'],
           properties: {
-            name: { type: 'string', example: 'Dr. P.S. Patel' },
+            name: { type: 'string', example: 'Dr. Example' },
             specialty: { type: 'string', example: 'General Physician' },
-            mobile: { type: 'string', example: '9876543210' },
-            address: { type: 'string', example: 'Civil Lines, Barabanki' },
+            mobile: { type: 'string', example: '9000000001' },
+            address: { type: 'string', example: 'Example clinic address, Lucknow' },
             referralPercentage: { type: 'number', minimum: 0, maximum: 100, example: 60 },
           },
         },

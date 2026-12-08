@@ -20,11 +20,10 @@ const Report = require('../src/models/Report');
 const Invoice = require('../src/models/Invoice');
 const reportService = require('../src/services/report.service');
 const billingService = require('../src/services/billing.service');
-const { seedInitialData } = require('../src/utils/seeder');
 
 const runLimsTests = async () => {
   console.log('\n===============================================================');
-  console.log('  CELL CITED PATHOLOGY LAB - LIMS E2E VERIFICATION SUITE');
+  console.log('  NEW SANGAM DIAGNOSTIC CENTRE - LIMS E2E VERIFICATION SUITE');
   console.log('===============================================================\n');
 
   let passed = 0;
@@ -47,9 +46,8 @@ const runLimsTests = async () => {
 
   try {
     // 0. Setup Connection & Lab Context
-    console.log('[Setup] Connecting to MongoDB and ensuring seed data...');
+    console.log('[Setup] Connecting to MongoDB...');
     await connectDB();
-    await seedInitialData();
 
     // Fetch primary laboratory and seed context
     const allCount = await TestGroup.countDocuments({});

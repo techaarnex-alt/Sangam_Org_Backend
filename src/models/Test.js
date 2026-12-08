@@ -24,6 +24,11 @@ const testSchema = new mongoose.Schema(
       maxlength: 250,
       index: true,
     },
+    shortName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     category: {
       type: String,
       trim: true,

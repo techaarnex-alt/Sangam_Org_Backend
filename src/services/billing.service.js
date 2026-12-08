@@ -58,7 +58,7 @@ const createInvoice = async (laboratoryId, data, actor = null, req = null) => {
   }
 
   const invoiceCount = await Invoice.countDocuments({ laboratoryId });
-  const invoiceNumber = `CCPL/INV/${String(invoiceCount + 1).padStart(4, '0')}`;
+  const invoiceNumber = `SD/INV/${String(invoiceCount + 1).padStart(4, '0')}`;
   const total = data.total != null ? Number(data.total) : Number(report.fee || 0);
   const discount = data.discount != null ? Number(data.discount) : Number(report.discount || 0);
   const netTotal = Math.max(0, total - discount);

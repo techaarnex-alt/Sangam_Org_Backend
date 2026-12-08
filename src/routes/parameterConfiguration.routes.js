@@ -89,24 +89,33 @@ const read = (project) => handle(async (req, key) => {
   const target = await resolveTarget(req, null);
   return project(await Configuration.findOne(key).lean(), req, target);
 });
+async function saveConfig(req, key, action, change, session) {
+  if (['CONFIGURATION_DRAFT', 'FORMULA_DRAFT', 'APPROVE_CONFIGURATION'].includes(action)) {
+    await Configuration.updateOne({
+      laboratoryId: req.laboratoryId, testId: '__dependency_graph__', parameterId: '__approval_lock__',
+    }, { $inc: { __v: 1 } }, { upsert: true, session });
+  }
+  const target = await resolveTarget(req, session);
+  const stored = await Configuration.findOne(key).session(session);
+  if ((stored?.__v ?? -1) !== req.body.expectedRevision) throw ApiError.conflict('Configuration changed.');
+  const config = stored || new Configuration(key);
+  const before = stored?.toObject();
+  const draft = structuredClone(config.draft || {});
+  await change(req, draft, target, session, config);
+  config.draft = draft;
+  await config.save({ session });
+  await logAuditEvent({
+    laboratoryId: req.laboratoryId, actorId: req.user._id, actorRole: req.user.role,
+    entityType: 'ParameterConfiguration', entityId: config._id, action, req, session,
+    beforeJson: before || null,
+    afterJson: config.toObject(),
+  });
+  return config;
+}
+
 const write = (action, body, change) => [
   validate(Joi.object({ expectedRevision, ...body })),
-  handle((req, key) => mongoose.connection.transaction(async (session) => {
-    const target = await resolveTarget(req, session);
-    const stored = await Configuration.findOne(key).session(session);
-    if ((stored?.__v ?? -1) !== req.body.expectedRevision) throw ApiError.conflict('Configuration changed.');
-    const config = stored || new Configuration(key);
-    const draft = structuredClone(config.draft || {});
-    await change(req, draft, target, session, config);
-    config.draft = draft;
-    await config.save({ session });
-    await logAuditEvent({
-      laboratoryId: req.laboratoryId, actorId: req.user._id, actorRole: req.user.role,
-      entityType: 'ParameterConfiguration', entityId: config._id, action, req, session,
-      afterJson: { ...key, revision: config.__v, approvedAt: config.approvedAt },
-    });
-    return config;
-  })),
+  handle((req, key) => mongoose.connection.transaction((session) => saveConfig(req, key, action, change, session))),
 ];
 const optionsFor = (draft) => {
   if (!draft.result) draft.result = { control: 'select', required: true, options: [] };
@@ -305,9 +314,12 @@ async function validateFormula(req, assignment, target, session) {
   const unitError = targetUnitError(version.definition, target.parameter.unit);
   if (unitError) throw ApiError.badRequest(unitError);
 }
-router.patch('/configuration-draft', ...write('CONFIGURATION_DRAFT', {
-  result: result.required(), formula: formula.required(),
-}, async (req, draft, target, session) => {
+router.post('/validate-formula', validate(Joi.object({ formula: formula.required() })), handle(async (req) => {
+  const target = await resolveTarget(req, null);
+  if (req.body.formula) await validateFormula(req, req.body.formula, target, null);
+  return { valid: true };
+}));
+async function changeConfigurationDraft(req, draft, target, session) {
   const { result: resultConfig, formula: assignment } = req.body;
   if ((resultConfig.control === 'calculated') !== Boolean(assignment)) {
     throw ApiError.badRequest('Select a formula for a calculated result.');
@@ -315,7 +327,43 @@ router.patch('/configuration-draft', ...write('CONFIGURATION_DRAFT', {
   if (assignment) await validateFormula(req, assignment, target, session);
   setResultDraft(draft, resultConfig);
   draft.formula = assignment;
-}));
+}
+router.patch('/configuration-draft', ...write('CONFIGURATION_DRAFT', {
+  result: result.required(), formula: formula.required(),
+}, changeConfigurationDraft));
+
+const bulkSchema = Joi.object({
+  entries: Joi.array().min(1).max(20).items(Joi.object({
+    testId: Joi.string().max(100).required(), parameterId: Joi.string().max(100).required(),
+    expectedRevision, result: result.required(), formula: formula.required(),
+  })).required(),
+  preview: Joi.boolean().default(true),
+});
+
+async function bulkConfiguration(req, session) {
+  const entries = req.body.entries;
+  if (new Set(entries.map((entry) => JSON.stringify([entry.testId, entry.parameterId]))).size !== entries.length) {
+    throw ApiError.badRequest('Each target parameter can appear only once.');
+  }
+  const results = [];
+  for (const entry of entries) {
+    const key = { laboratoryId: req.laboratoryId, testId: entry.testId, parameterId: entry.parameterId };
+    const targetRequest = Object.assign(Object.create(req), {
+      params: { testId: entry.testId, paramId: entry.parameterId }, body: structuredClone(entry),
+    });
+    if (!req.body.preview) {
+      const config = await saveConfig(targetRequest, key, 'CONFIGURATION_DRAFT', changeConfigurationDraft, session);
+      results.push({ testId: entry.testId, parameterId: entry.parameterId, revision: config.__v });
+      continue;
+    }
+    const target = await resolveTarget(targetRequest, null);
+    const current = await Configuration.findOne(key).lean();
+    if ((current?.__v ?? -1) !== entry.expectedRevision) throw ApiError.conflict('A target changed after it was staged.');
+    await changeConfigurationDraft(targetRequest, structuredClone(current?.draft || {}), target, null);
+    results.push({ testId: entry.testId, parameterId: entry.parameterId, name: target.parameter.name, valid: true });
+  }
+  return results;
+}
 router.patch('/formula-config', ...write('FORMULA_DRAFT', { formula: formula.required() }, async (req, draft, target, session) => {
   if (req.body.formula) await validateFormula(req, req.body.formula, target, session);
   draft.formula = req.body.formula;
@@ -329,9 +377,6 @@ router.post('/approve-config', authorize(ROLES.PATHOLOGIST, ROLES.ADMINISTRATOR)
     throw ApiError.badRequest('Calculated result type and formula assignment must be approved together.');
   }
   if (draft.formula) {
-    await Configuration.updateOne({
-      laboratoryId: req.laboratoryId, testId: '__dependency_graph__', parameterId: '__approval_lock__',
-    }, { $inc: { __v: 1 } }, { upsert: true, session });
     await validateFormula(req, draft.formula, target, session);
     const peers = await Configuration.find({ laboratoryId: req.laboratoryId, 'approved.formula': { $ne: null } }).session(session).lean();
     const keyFor = (testId, parameterId) => JSON.stringify([testId, parameterId]);
@@ -360,3 +405,5 @@ router.post('/approve-config', authorize(ROLES.PATHOLOGIST, ROLES.ADMINISTRATOR)
     approvedAt: config.approvedAt, approvedBy: config.approvedBy });
 }));
 module.exports = router;
+module.exports.bulkSchema = bulkSchema;
+module.exports.bulkConfiguration = bulkConfiguration;

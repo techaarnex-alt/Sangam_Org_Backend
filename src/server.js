@@ -1,7 +1,7 @@
 const app = require('./app');
+const { SANGAM_LABORATORY } = require('./constants/laboratory');
 const env = require('./config/env');
 const { connectDB, disconnectDB } = require('./config/db');
-const { seedInitialData } = require('./utils/seeder');
 const logger = require('./utils/logger');
 
 let server;
@@ -10,12 +10,16 @@ const startServer = async () => {
   try {
     // Connect to database
     await connectDB();
-
-    // Auto-seed required default records (laboratory, admin user, curated tests, groups, doctors)
-    await seedInitialData();
+    await Promise.all([
+      require('./models/AuthSession').createIndexes(),
+      require('./models/WriteReservation').createIndexes(),
+      require('./models/Formula').createIndexes(),
+      require('./models/ParameterConfiguration').createIndexes(),
+      ...(env.NODE_ENV === 'production' ? [require('./models/AuthRateBucket').createIndexes()] : []),
+    ]);
 
     server = app.listen(env.PORT, () => {
-      logger.info(`[Server] Cell Cited Pathology Lab Backend running in ${env.NODE_ENV} mode on port ${env.PORT}`);
+      logger.info(`[Server] ${SANGAM_LABORATORY.name} Backend running in ${env.NODE_ENV} mode on port ${env.PORT}`);
       logger.info(`[Swagger] OpenAPI 3.0 documentation available at http://localhost:${env.PORT}/api-docs`);
       logger.info(`[Swagger] JSON specification available at http://localhost:${env.PORT}/api-docs.json`);
     });

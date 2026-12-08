@@ -1,3 +1,4 @@
+const { SANGAM_LABORATORY } = require('../constants/laboratory');
 const Laboratory = require('../models/Laboratory');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
@@ -6,7 +7,7 @@ const { logAuditEvent } = require('./audit.service');
 const getLaboratoryProfile = async (laboratoryId) => {
   let lab = await Laboratory.findById(laboratoryId).lean();
   if (!lab) {
-    lab = await Laboratory.findOne({ code: 'CCPL' }).lean();
+    lab = await Laboratory.findOne({ code: SANGAM_LABORATORY.code }).lean();
   }
   if (!lab) {
     throw ApiError.notFound('Laboratory profile not found', ERROR_CODES.NOT_FOUND);
@@ -17,7 +18,7 @@ const getLaboratoryProfile = async (laboratoryId) => {
 const updateLaboratoryProfile = async (laboratoryId, data, actor = null, req = null) => {
   let lab = await Laboratory.findById(laboratoryId);
   if (!lab) {
-    lab = await Laboratory.findOne({ code: 'CCPL' });
+    lab = await Laboratory.findOne({ code: SANGAM_LABORATORY.code });
   }
   if (!lab) {
     throw ApiError.notFound('Laboratory profile not found', ERROR_CODES.NOT_FOUND);

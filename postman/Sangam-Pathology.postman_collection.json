@@ -1,0 +1,3555 @@
+{
+  "info": {
+    "name": "Sangam Pathology Backend",
+    "description": "Use a test database for requests that create, modify, delete, or send data. Set username and password locally, then send POST /api/v1/auth/login to save the bearer token. Fill resource IDs from the matching list or detail requests. Reorder examples show the payload shape; supply the full order you intend to save.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otp",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patientId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "doctorId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "catalogueTestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "category",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paramId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "optionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reportId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reportItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "documentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invoiceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "formulaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "version",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Server and docs",
+      "item": [
+        {
+          "name": "GET /api/v1/health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /api-docs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-docs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api-docs"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /api-docs.json",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-docs.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api-docs.json"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "POST /api/v1/auth/login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "User login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json().data?.token;",
+                  "  if (token) pm.collectionVariables.set(\"token\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/v1/auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Bearer token is optional."
+          }
+        },
+        {
+          "name": "POST /api/v1/auth/forget-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/forget-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "forget-password"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Request password reset OTP",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/auth/forgot-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/auth/password-reset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/password-reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "password-reset"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Reset password with OTP",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"otp\": \"{{otp}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/auth/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "reset-password"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"otp\": \"{{otp}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/auth/change-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "change-password"
+              ]
+            },
+            "description": "Uses your Bearer token and current password. For OTP reset use password-reset.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oldPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/auth/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/auth/profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/auth/profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/auth/me",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/auth/me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication aliases",
+      "item": [
+        {
+          "name": "POST /api/v1/login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json().data?.token;",
+                  "  if (token) pm.collectionVariables.set(\"token\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/v1/logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logout"
+              ]
+            },
+            "description": "Bearer token is optional."
+          }
+        },
+        {
+          "name": "POST /api/v1/forget-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/forget-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "forget-password"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/forgot-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "forgot-password"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/password-reset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/password-reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "password-reset"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"otp\": \"{{otp}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reset-password"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"otp\": \"{{otp}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/change-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "change-password"
+              ]
+            },
+            "description": "Uses your Bearer token and current password. For OTP reset use password-reset.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oldPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "description": "Get current authenticated user profile"
+          }
+        },
+        {
+          "name": "PUT /api/v1/profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/me",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Patients",
+      "item": [
+        {
+          "name": "GET /api/v1/patients",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Search by name, mobile, or patient ID"
+                }
+              ]
+            },
+            "description": "List and search patients"
+          }
+        },
+        {
+          "name": "POST /api/v1/patients",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patients"
+              ]
+            },
+            "description": "Register patient\n\nAllowed roles: ADMINISTRATOR, RECEPTIONIST, TECHNICIAN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test Patient\",\n  \"age\": 30,\n  \"gender\": \"Other\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/patients/{{patientId}}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "Get patient by ID"
+          }
+        },
+        {
+          "name": "PATCH /api/v1/patients/{{patientId}}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "Update patient details\n\nAllowed roles: ADMINISTRATOR, RECEPTIONIST, TECHNICIAN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"age\": 31\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/patients/{{patientId}}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, RECEPTIONIST, TECHNICIAN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test Patient\",\n  \"age\": 30,\n  \"gender\": \"Other\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Doctors",
+      "item": [
+        {
+          "name": "GET /api/v1/doctors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "doctors"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List referring doctors"
+          }
+        },
+        {
+          "name": "POST /api/v1/doctors",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "doctors"
+              ]
+            },
+            "description": "Add referring doctor\n\nAllowed roles: ADMINISTRATOR, RECEPTIONIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dr. Postman Test\",\n  \"specialty\": \"General Physician\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/doctors/{{doctorId}}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/doctors/{{doctorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "doctors",
+                "{{doctorId}}"
+              ]
+            },
+            "description": "Update referring doctor\n\nAllowed roles: ADMINISTRATOR, RECEPTIONIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"specialty\": \"Pathology\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/doctors/{{doctorId}}/earnings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/doctors/{{doctorId}}/earnings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "doctors",
+                "{{doctorId}}",
+                "earnings"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "endDate",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Get doctor referral earnings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tests",
+      "item": [
+        {
+          "name": "GET /api/v1/tests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tests"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "100",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List catalogue tests"
+          }
+        },
+        {
+          "name": "POST /api/v1/tests",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tests"
+              ]
+            },
+            "description": "Add test to catalogue\n\nAllowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN-HB\",\n  \"name\": \"Postman Haemoglobin\",\n  \"category\": \"Haematology\",\n  \"unit\": \"g/dL\",\n  \"rate\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/tests/{{testId}}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tests/{{testId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tests",
+                "{{testId}}"
+              ]
+            },
+            "description": "Get test details"
+          }
+        },
+        {
+          "name": "PATCH /api/v1/tests/{{testId}}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tests/{{testId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tests",
+                "{{testId}}"
+              ]
+            },
+            "description": "Update test in catalogue\n\nAllowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rate\": 120\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/v1/tests/{{testId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tests/{{testId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tests",
+                "{{testId}}"
+              ]
+            },
+            "description": "Soft-delete/retire test\n\nAllowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test groups",
+      "item": [
+        {
+          "name": "GET /api/v1/test-groups",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-groups"
+              ]
+            },
+            "description": "List test groups and panels"
+          }
+        },
+        {
+          "name": "POST /api/v1/test-groups",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-groups"
+              ]
+            },
+            "description": "Create test group / panel\n\nAllowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN-GROUP\",\n  \"name\": \"Postman Test Group\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test catalogue",
+      "item": [
+        {
+          "name": "GET /api/v1/test-catalogue/categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/test-catalogue/categories/reorder",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/categories/reorder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "categories",
+                "reorder"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderedCategoryNames\": [\n    \"{{category}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/test-catalogue/categories/{{category}}/reorder",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/categories/{{category}}/reorder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "categories",
+                "{{category}}",
+                "reorder"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderedTestIds\": [\n    \"{{catalogueTestId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/reorder",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/reorder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "reorder"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderedParamIds\": [\n    \"{{paramId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Parameter\",\n  \"unit\": \"g/dL\",\n  \"inputType\": \"numeric\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Updated Parameter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "GET /api/v1/test-catalogue/tests/{{catalogueTestId}}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/test-catalogue/tests/{{catalogueTestId}}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Updated Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/v1/test-catalogue/tests/{{catalogueTestId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "POST /api/v1/test-catalogue/categories/{{category}}/tests",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/categories/{{category}}/tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "categories",
+                "{{category}}",
+                "tests"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Catalogue Test\",\n  \"parameters\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/test-catalogue/categories/{{category}}/tests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/categories/{{category}}/tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "categories",
+                "{{category}}",
+                "tests"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/test-catalogue/tests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Parameter configuration",
+      "item": [
+        {
+          "name": "GET /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-config",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "result-config"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "GET /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/formula-suggestions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/formula-suggestions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "formula-suggestions"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "GET /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/dependency-candidates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/dependency-candidates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "dependency-candidates"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "GET /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/formula-config",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/formula-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "formula-config"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "PATCH /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-config",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "result-config"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": -1,\n  \"result\": {\n    \"control\": \"text\",\n    \"required\": true,\n    \"options\": []\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "result-options"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "POST /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "result-options"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": -1,\n  \"option\": {\n    \"label\": \"Example result\",\n    \"value\": \"Example result\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options/{{optionId}}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options/{{optionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "result-options",
+                "{{optionId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": -1,\n  \"option\": {\n    \"label\": \"Example result\",\n    \"value\": \"Example result\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options/{{optionId}}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options/{{optionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "result-options",
+                "{{optionId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options/reorder",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/result-options/reorder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "result-options",
+                "reorder"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": -1,\n  \"ids\": [\n    \"{{optionId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/configuration-draft",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/configuration-draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "configuration-draft"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": -1,\n  \"result\": {\n    \"control\": \"text\",\n    \"required\": true,\n    \"options\": []\n  },\n  \"formula\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/formula-config",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/formula-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "formula-config"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": -1,\n  \"formula\": {\n    \"formulaId\": \"{{formulaId}}\",\n    \"version\": 1,\n    \"bindings\": [\n      {\n        \"variable\": \"x\",\n        \"constant\": 4\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/approve-config",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/test-catalogue/tests/{{catalogueTestId}}/parameters/{{paramId}}/approve-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "test-catalogue",
+                "tests",
+                "{{catalogueTestId}}",
+                "parameters",
+                "{{paramId}}",
+                "approve-config"
+              ]
+            },
+            "description": "Allowed roles: PATHOLOGIST, ADMINISTRATOR.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Result option templates",
+      "item": [
+        {
+          "name": "GET /api/v1/result-option-templates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/result-option-templates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "result-option-templates"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Formulas",
+      "item": [
+        {
+          "name": "GET /api/v1/formulas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"postman-example\",\n  \"definition\": {\n    \"name\": \"Postman doubling example\",\n    \"category\": \"Testing\",\n    \"expression\": \"x * 2\",\n    \"dependencies\": [\n      {\n        \"variable\": \"x\",\n        \"requiredUnit\": \"\"\n      }\n    ],\n    \"outputUnit\": \"\",\n    \"outputType\": \"numeric\",\n    \"decimalPlaces\": 2\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/validate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "validate"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"definition\": {\n    \"name\": \"Postman doubling example\",\n    \"category\": \"Testing\",\n    \"expression\": \"x * 2\",\n    \"dependencies\": [\n      {\n        \"variable\": \"x\",\n        \"requiredUnit\": \"\"\n      }\n    ],\n    \"outputUnit\": \"\",\n    \"outputType\": \"numeric\",\n    \"decimalPlaces\": 2\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "preview"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"definition\": {\n    \"name\": \"Postman doubling example\",\n    \"category\": \"Testing\",\n    \"expression\": \"x * 2\",\n    \"dependencies\": [\n      {\n        \"variable\": \"x\",\n        \"requiredUnit\": \"\"\n      }\n    ],\n    \"outputUnit\": \"\",\n    \"outputType\": \"numeric\",\n    \"decimalPlaces\": 2\n  },\n  \"values\": {\n    \"x\": 4\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/{{formulaId}}/import-draft",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/import-draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "import-draft"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "GET /api/v1/formulas/{{formulaId}}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "GET /api/v1/formulas/{{formulaId}}/usages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/usages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "usages"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "GET /api/v1/formulas/{{formulaId}}/activation-impact/{{version}}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/activation-impact/{{version}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "activation-impact",
+                "{{version}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "GET /api/v1/formulas/{{formulaId}}/versions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "versions"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "PATCH /api/v1/formulas/{{formulaId}}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 0,\n  \"definition\": {\n    \"name\": \"Postman doubling example\",\n    \"category\": \"Testing\",\n    \"expression\": \"x * 2\",\n    \"dependencies\": [\n      {\n        \"variable\": \"x\",\n        \"requiredUnit\": \"\"\n      }\n    ],\n    \"outputUnit\": \"\",\n    \"outputType\": \"numeric\",\n    \"decimalPlaces\": 2\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/{{formulaId}}/validate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "validate"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/{{formulaId}}/preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "preview"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"values\": {\n    \"x\": 4\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/{{formulaId}}/approve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "approve"
+              ]
+            },
+            "description": "Allowed roles: PATHOLOGIST, ADMINISTRATOR.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 0,\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/{{formulaId}}/activate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "activate"
+              ]
+            },
+            "description": "Allowed roles: PATHOLOGIST, ADMINISTRATOR.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 0,\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/{{formulaId}}/deactivate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "deactivate"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/formulas/{{formulaId}}/restore",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/formulas/{{formulaId}}/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "formulas",
+                "{{formulaId}}",
+                "restore"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedRevision to the current __v. A new parameter configuration uses -1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 0,\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "GET /api/v1/reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List reports"
+          }
+        },
+        {
+          "name": "POST /api/v1/reports",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports"
+              ]
+            },
+            "description": "Create Draft report\n\nAllowed roles: ADMINISTRATOR, RECEPTIONIST, TECHNICIAN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"bookableTestIds\": [\n    \"{{catalogueTestId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/reports/{{reportId}}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}"
+              ]
+            },
+            "description": "Read report"
+          }
+        },
+        {
+          "name": "PATCH /api/v1/reports/{{reportId}}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, TECHNICIAN, PATHOLOGIST, RECEPTIONIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sampleType\": \"Blood\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/reports/{{reportId}}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, TECHNICIAN, PATHOLOGIST, RECEPTIONIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sampleType\": \"Blood\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PUT /api/v1/reports/{{reportId}}/reorder",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/reorder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "reorder"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, TECHNICIAN, PATHOLOGIST, RECEPTIONIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderedItemIds\": [\n    \"{{reportItemId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/reports/{{reportId}}/results",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "results"
+              ]
+            },
+            "description": "Save Draft results\n\nAllowed roles: ADMINISTRATOR, TECHNICIAN, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"reportItemId\": \"{{reportItemId}}\",\n      \"value\": \"13.5\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/reports/{{reportId}}/finalize",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/finalize",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "finalize"
+              ]
+            },
+            "description": "Finalize report\n\nAllowed roles: ADMINISTRATOR, PATHOLOGIST.\n\nSet expectedVersion to the current report version.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/reports/{{reportId}}/reopen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/reopen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "reopen"
+              ]
+            },
+            "description": "Reopen finalized report for corrections\n\nAllowed roles: ADMINISTRATOR, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Postman test correction\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/reports/{{reportId}}/documents",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "documents"
+              ]
+            },
+            "description": "Request PDF render/document",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"withLetterhead\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/reports/{{reportId}}/results/preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/results/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "results",
+                "preview"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, TECHNICIAN, PATHOLOGIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"reportItemId\": \"{{reportItemId}}\",\n      \"value\": \"13.5\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/reports/{{reportId}}/results/apply-approved-formulas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/results/apply-approved-formulas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "results",
+                "apply-approved-formulas"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, PATHOLOGIST, TECHNICIAN.\n\nSet expectedVersion to the current report version.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": 1,\n  \"refreshStale\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/reports/{{reportId}}/results/formula-previews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/results/formula-previews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "results",
+                "formula-previews"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, TECHNICIAN, PATHOLOGIST."
+          }
+        },
+        {
+          "name": "PATCH /api/v1/reports/{{reportId}}/results/calculation-inputs",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/{{reportId}}/results/calculation-inputs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{reportId}}",
+                "results",
+                "calculation-inputs"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, TECHNICIAN, PATHOLOGIST.\n\nSet expectedVersion to the current report version.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": 1,\n  \"reportItemId\": \"{{reportItemId}}\",\n  \"specimenContext\": {\n    \"specimenId\": \"POSTMAN-SAMPLE\",\n    \"specimenType\": \"Urine\",\n    \"collectedAt\": \"2026-01-01T09:00:00.000Z\",\n    \"method\": \"Spot sample\"\n  },\n  \"inputs\": [],\n  \"sourceSelections\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "item": [
+        {
+          "name": "GET /api/v1/documents/{{documentId}}/download",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{documentId}}/download",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{documentId}}",
+                "download"
+              ]
+            },
+            "description": "Download generated report or invoice document"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Laboratory",
+      "item": [
+        {
+          "name": "GET /api/v1/laboratory",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/laboratory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "laboratory"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Get laboratory profile"
+          }
+        },
+        {
+          "name": "PATCH /api/v1/laboratory",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/laboratory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "laboratory"
+              ]
+            },
+            "description": "Update laboratory profile\n\nAllowed roles: ADMINISTRATOR.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address\": \"Postman Test Address\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Billing",
+      "item": [
+        {
+          "name": "GET /api/v1/invoices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invoices"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List invoices"
+          }
+        },
+        {
+          "name": "POST /api/v1/invoices",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invoices"
+              ]
+            },
+            "description": "Create invoice\n\nAllowed roles: ADMINISTRATOR, BILLING, RECEPTIONIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportId\": \"{{reportId}}\",\n  \"discount\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/invoices/{{invoiceId}}/payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invoices/{{invoiceId}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invoices",
+                "{{invoiceId}}",
+                "payments"
+              ]
+            },
+            "description": "Record invoice payment\n\nAllowed roles: ADMINISTRATOR, BILLING, RECEPTIONIST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 10,\n  \"method\": \"Cash\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/billing/summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/billing/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "billing",
+                "summary"
+              ]
+            },
+            "description": "Billing summary dashboard"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "GET /api/v1/dashboard/stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "stats"
+              ]
+            },
+            "description": "Dashboard operational statistics"
+          }
+        },
+        {
+          "name": "GET /api/v1/dashboard/report-notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/report-notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "report-notifications"
+              ]
+            },
+            "description": "Allowed roles: ADMINISTRATOR, RECEPTIONIST, TECHNICIAN, PATHOLOGIST."
+          }
+        }
+      ]
+    }
+  ]
+}

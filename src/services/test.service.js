@@ -48,6 +48,7 @@ const getTests = async (laboratoryId, query = {}) => {
     andConditions.push({
       $or: [
         { name: searchRegex },
+        { shortName: searchRegex },
         { investigation: searchRegex },
         { code: searchRegex },
         { testCode: searchRegex },

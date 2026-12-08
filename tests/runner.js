@@ -6,7 +6,7 @@ const { seedInitialData } = require('../src/utils/seeder');
 
 const runTests = async () => {
   console.log('\n======================================================');
-  console.log('  CELL CITED PATHOLOGY LAB - BACKEND TEST SUITE');
+  console.log('  NEW SANGAM DIAGNOSTIC CENTRE - BACKEND TEST SUITE');
   console.log('======================================================\n');
 
   let adminToken = '';
@@ -41,7 +41,7 @@ const runTests = async () => {
     // 1. Database Connection & Seeding
     await test('1. MongoDB Atlas Connection & Seeding', async () => {
       await connectDB();
-      await seedInitialData();
+      await seedInitialData({ adminEmail: "admin@example.com", adminPassword: "SangamTestPassword2026", pathologistEmail: "pathologist@example.com", pathologistPassword: "SangamTestPassword2026" });
     });
 
     // 2. Health Endpoint
@@ -66,7 +66,7 @@ const runTests = async () => {
     await test('4. POST /api/v1/auth/login - Admin Login with Valid Credentials', async () => {
       const res = await request(app)
         .post('/api/v1/auth/login')
-        .send({ username: 'admin', password: 'CCPL@2026' });
+        .send({ email: 'admin@example.com', password: 'SangamTestPassword2026' });
 
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.body.success, true);
@@ -78,7 +78,7 @@ const runTests = async () => {
     await test('5. POST /api/v1/auth/login - Pathologist Login', async () => {
       const res = await request(app)
         .post('/api/v1/auth/login')
-        .send({ username: 'pathologist', password: 'CCPL@2026' });
+        .send({ email: 'pathologist@example.com', password: 'SangamTestPassword2026' });
 
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.body.data.user.role, 'pathologist');
@@ -103,7 +103,7 @@ const runTests = async () => {
 
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.body.data.username, 'admin');
-      assert.ok(res.body.data.laboratory.name.includes('Cell Cited'));
+      assert.ok(res.body.data.laboratory.name.includes('New Sangam'));
     });
 
     // 6. Request Validation
@@ -182,7 +182,7 @@ const runTests = async () => {
           ageUnit: 'Years',
           gender: 'Male',
           mobile: '9876543210',
-          address: 'Civil Lines, Barabanki',
+          address: 'Example clinic address, Lucknow',
           doctorId: doctorId,
           testGroups: ['CBC'],
         });
@@ -378,16 +378,16 @@ const runTests = async () => {
     await test('27. POST /api/v1/auth/forget-password - Generate OTP for Admin User', async () => {
       const res = await request(app)
         .post('/api/v1/auth/forget-password')
-        .send({ email: 'admin@cellcited.com' });
+        .send({ email: 'admin@example.com' });
 
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.body.success, true);
-      assert.ok(res.body.data.email.includes('@cellcited.com'));
+      assert.ok(res.body.data.email.includes('@example.com'));
       assert.strictEqual(res.body.data.expiresIn, '10 minutes');
 
       // Fetch the OTP from DB for testing
       const User = require('../src/models/User');
-      const userDoc = await User.findOne({ email: 'admin@cellcited.com' }).select('+resetPasswordOtp');
+      const userDoc = await User.findOne({ email: 'admin@example.com' }).select('+resetPasswordOtp');
       assert.ok(userDoc.resetPasswordOtp);
       // In dev mode, data includes devOtp or we can use it
       generatedOtp = res.body.data.devOtp;
@@ -398,7 +398,7 @@ const runTests = async () => {
       const res = await request(app)
         .post('/api/v1/auth/password-reset')
         .send({
-          email: 'admin@cellcited.com',
+          email: 'admin@example.com',
           otp: '000000',
           newPassword: 'BrandNewPassword@2026',
         });
@@ -416,13 +416,13 @@ const runTests = async () => {
         const User = require('../src/models/User');
         generatedOtp = '987654';
         const hashed = crypto.createHash('sha256').update(generatedOtp).digest('hex');
-        await User.updateOne({ email: 'admin@cellcited.com' }, { resetPasswordOtp: hashed, resetPasswordExpires: new Date(Date.now() + 600000) });
+        await User.updateOne({ email: 'admin@example.com' }, { resetPasswordOtp: hashed, resetPasswordExpires: new Date(Date.now() + 600000) });
       }
 
       const res = await request(app)
         .post('/api/v1/auth/password-reset')
         .send({
-          email: 'admin@cellcited.com',
+          email: 'admin@example.com',
           otp: generatedOtp,
           newPassword: 'BrandNewPassword@2026',
         });
@@ -441,7 +441,7 @@ const runTests = async () => {
       // Restore original password for ongoing admin access
       const User = require('../src/models/User');
       const adminUser = await User.findOne({ username: 'admin' }).select('+password');
-      adminUser.password = 'CCPL@2026';
+      adminUser.password = 'SangamTestPassword2026';
       await adminUser.save();
     });
 

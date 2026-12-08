@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const swaggerUi = require('swagger-ui-express');
 
+const { SANGAM_LABORATORY } = require('./constants/laboratory');
 const env = require('./config/env');
 const { swaggerSpec } = require('./config/swagger');
 const requestIdMiddleware = require('./middlewares/requestId');
@@ -14,6 +15,7 @@ const notFoundHandler = require('./middlewares/notFoundHandler');
 const apiRoutes = require('./routes');
 
 const app = express();
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 // Security headers
 app.use(helmet());
@@ -21,22 +23,10 @@ app.use(helmet());
 // CORS configuration
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-      if (!origin) return callback(null, true);
-      if (
-        env.CLIENT_URL.includes(origin) ||
-        env.CLIENT_URL.includes('*') ||
-        origin.includes('localhost') ||
-        origin.includes('127.0.0.1')
-      ) {
-        return callback(null, true);
-      }
-      return callback(null, true); // Allow all in dev for ease of integration
-    },
+    origin: (origin, callback) => callback(null, Boolean(origin && env.CLIENT_URL.includes(origin))),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-Sangam-Session', 'Idempotency-Key'],
   })
 );
 
@@ -84,7 +74,7 @@ app.use('/api/v1', apiRoutes);
 // Root health check redirect or welcome
 app.get('/', (req, res) => {
   res.json({
-    name: 'Cell Cited Pathology Lab API',
+    name: `${SANGAM_LABORATORY.name} API`,
     version: '1.0.0',
     documentation: '/api-docs',
     documentationJson: '/api-docs.json',

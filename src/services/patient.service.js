@@ -9,7 +9,7 @@ const { logAuditEvent } = require('./audit.service');
 
 const generatePatientNumber = async (laboratoryId, session = null) => {
   const count = await Patient.countDocuments({ laboratoryId }).session(session);
-  return `CCPL-${String(count + 1).padStart(4, '0')}`;
+  return `SD-${String(count + 1).padStart(4, '0')}`;
 };
 
 const getPatients = async (laboratoryId, query = {}) => {

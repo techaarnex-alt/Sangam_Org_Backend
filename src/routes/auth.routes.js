@@ -2,6 +2,21 @@ const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/auth.controller');
 const { authenticate, optionalAuth } = require('../middlewares/auth');
+const { rateLimit } = require('express-rate-limit');
+const { csrf } = require('../middlewares/sessionCookies');
+const env = require('../config/env');
+const AuthRateStore = require('../middlewares/authRateStore');
+
+const limit = (max, namespace) => rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: max,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  ...(env.NODE_ENV === 'production' ? { store: new AuthRateStore(namespace) } : {}),
+  message: { success: false, message: 'Too many authentication attempts.', error: { code: 'RATE_LIMIT_EXCEEDED' } },
+});
+const credentialLimit = limit(30, 'credentials');
+const sessionLimit = limit(180, 'session');
 const validateRequest = require('../middlewares/validate');
 const {
   loginSchema,
@@ -38,18 +53,16 @@ const {
  *             schema:
  *               $ref: '#/components/schemas/StandardErrorResponse'
  */
-router.post('/login', validateRequest(loginSchema), authController.login);
+router.post('/login', csrf, credentialLimit, validateRequest(loginSchema), authController.login);
 
 /**
  * @openapi
  * /api/v1/auth/logout:
  *   post:
  *     summary: User logout
- *     description: Invalidate active user session and log audit event.
+ *     description: Revoke the active session and clear the refresh cookie.
  *     tags:
  *       - Authentication
- *     security:
- *       - BearerAuth: []
  *     responses:
  *       200:
  *         description: Logout successful
@@ -58,7 +71,9 @@ router.post('/login', validateRequest(loginSchema), authController.login);
  *             schema:
  *               $ref: '#/components/schemas/StandardSuccessResponse'
  */
-router.post('/logout', optionalAuth, authController.logout);
+router.post('/refresh', csrf, sessionLimit, authController.refresh);
+router.post('/activity', csrf, authenticate, authController.activity);
+router.post('/logout', csrf, sessionLimit, optionalAuth, authController.logout);
 
 /**
  * @openapi
@@ -84,8 +99,8 @@ router.post('/logout', optionalAuth, authController.logout);
  *       404:
  *         description: Account not found
  */
-router.post('/forget-password', validateRequest(forgetPasswordSchema), authController.forgetPassword);
-router.post('/forgot-password', validateRequest(forgetPasswordSchema), authController.forgetPassword);
+router.post('/forget-password', credentialLimit, validateRequest(forgetPasswordSchema), authController.forgetPassword);
+router.post('/forgot-password', credentialLimit, validateRequest(forgetPasswordSchema), authController.forgetPassword);
 
 /**
  * @openapi
@@ -111,9 +126,9 @@ router.post('/forgot-password', validateRequest(forgetPasswordSchema), authContr
  *       400:
  *         description: Invalid or expired OTP
  */
-router.post('/password-reset', validateRequest(resetPasswordSchema), authController.resetPassword);
-router.post('/reset-password', validateRequest(resetPasswordSchema), authController.resetPassword);
-router.post('/change-password', validateRequest(resetPasswordSchema), authController.resetPassword);
+router.post('/password-reset', credentialLimit, validateRequest(resetPasswordSchema), authController.resetPassword);
+router.post('/reset-password', credentialLimit, validateRequest(resetPasswordSchema), authController.resetPassword);
+router.post('/change-password', credentialLimit, validateRequest(resetPasswordSchema), authController.resetPassword);
 
 /**
  * @openapi
@@ -157,12 +172,12 @@ router.get('/me', authenticate, authController.getMe);
  *               name: { type: string, example: 'Super Administrator' }
  *               fullName: { type: string, example: 'Super Administrator' }
  *               username: { type: string, example: 'admin' }
- *               email: { type: string, example: 'admin@cellcited.com' }
- *               phone: { type: string, example: '9554448906, 6307342505' }
+ *               email: { type: string, example: 'admin@example.com' }
+ *               phone: { type: string, example: '0522-3189685, 9452679795' }
  *               phones: { type: array, items: { type: string } }
  *               phoneNumber: { type: string }
  *               address: { type: string, example: 'Shop No. 17, City Trade Centre' }
- *               authorisedSignatory: { type: string, example: 'Dr. Sanjay Singh, MBBS, MD Pathologist' }
+ *               authorisedSignatory: { type: string, example: 'Dr. Abha Mishra, MBBS, MD, PATH' }
  *     responses:
  *       200:
  *         description: User profile updated successfully

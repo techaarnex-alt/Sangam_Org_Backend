@@ -14,6 +14,8 @@ const formula = new mongoose.Schema({
   key: { type: String, required: true },
   versions: { type: [version], required: true },
   activeVersion: { type: Number, default: null },
+  archivedAt: Date,
+  archivedBy: mongoose.Schema.Types.ObjectId,
 }, { timestamps: true, optimisticConcurrency: true });
 formula.index({ laboratoryId: 1, key: 1 }, { unique: true });
 module.exports = mongoose.model('Formula', formula);

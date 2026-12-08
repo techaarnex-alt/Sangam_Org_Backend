@@ -1,12 +1,30 @@
 const catchAsync = require('../utils/catchAsync');
 const { sendSuccess } = require('../utils/response');
 const authService = require('../services/auth.service');
+const sessions = require('../services/session.service');
+const { readRefresh, clearRefresh, sendSession } = require('../middlewares/sessionCookies');
 
 const login = catchAsync(async (req, res) => {
   const { username, email, password } = req.body;
   const identifier = username || email;
   const result = await authService.login(identifier, password, req);
-  return sendSuccess(res, 200, 'Login successful', result);
+  await sessions.revoke(readRefresh(req));
+  return sendSuccess(res, 200, 'Login successful', sendSession(res, result));
+});
+
+const refresh = catchAsync(async (req, res) => {
+  try {
+    const result = await sessions.rotate(readRefresh(req));
+    return sendSuccess(res, 200, 'Session refreshed', sendSession(res, result));
+  } catch (error) {
+    if (error.statusCode === 401) clearRefresh(res);
+    throw error;
+  }
+});
+
+const activity = catchAsync(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return sendSuccess(res, 200, 'Activity recorded', await sessions.touch(req.authSession));
 });
 
 const getMe = catchAsync(async (req, res) => {
@@ -47,6 +65,9 @@ const resetPassword = catchAsync(async (req, res) => {
 });
 
 const logout = catchAsync(async (req, res) => {
+  await sessions.revoke(readRefresh(req));
+  await sessions.revokeSession(req.authSession?._id);
+  clearRefresh(res);
   const result = await authService.logout(req.user, req);
   return sendSuccess(res, 200, 'Logged out successfully', result);
 });
@@ -54,6 +75,8 @@ const logout = catchAsync(async (req, res) => {
 module.exports = {
   login,
   logout,
+  refresh,
+  activity,
   getMe,
   updateProfile,
   forgetPassword,

@@ -1,12 +1,12 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "Cell Cited Pathology Lab (CCPL) API",
+    "title": "New Sangam Diagnostic Centre API",
     "version": "1.0.0",
-    "description": "Production-ready REST API for Cell Cited Pathology Lab (CCPL) Barabanki. Features role-based access control, tenant isolation, clinical immutability, frozen referral snapshots, and audit logging.",
+    "description": "REST API for New Sangam Diagnostic Centre. Features role-based access control, tenant isolation, clinical immutability, frozen referral snapshots, and audit logging.",
     "contact": {
-      "name": "Cell Cited Pathology Lab",
-      "email": "ccpath11@gmail.com"
+      "name": "New Sangam Diagnostic Centre",
+      "email": "newsangam072@gmail.com"
     }
   },
   "servers": [
@@ -100,7 +100,7 @@
           },
           "password": {
             "type": "string",
-            "example": "CCPL@2026"
+            "example": "<your-password>"
           }
         }
       },
@@ -110,7 +110,7 @@
           "email": {
             "type": "string",
             "format": "email",
-            "example": "admin@cellcited.com"
+            "example": "admin@example.com"
           },
           "username": {
             "type": "string",
@@ -128,7 +128,7 @@
           "email": {
             "type": "string",
             "format": "email",
-            "example": "admin@cellcited.com"
+            "example": "admin@example.com"
           },
           "username": {
             "type": "string",
@@ -185,11 +185,11 @@
           },
           "mobile": {
             "type": "string",
-            "example": "9554448906"
+            "example": "9000000000"
           },
           "address": {
             "type": "string",
-            "example": "Shop No. 17, City Trade Centre, Barabanki"
+            "example": "Example patient address, Lucknow"
           },
           "doctorId": {
             "type": "string",
@@ -222,7 +222,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "example": "Dr. P.S. Patel"
+            "example": "Dr. Example"
           },
           "specialty": {
             "type": "string",
@@ -230,11 +230,11 @@
           },
           "mobile": {
             "type": "string",
-            "example": "9876543210"
+            "example": "9000000001"
           },
           "address": {
             "type": "string",
-            "example": "Civil Lines, Barabanki"
+            "example": "Example clinic address, Lucknow"
           },
           "referralPercentage": {
             "type": "number",
@@ -1659,6 +1659,32 @@
         }
       }
     },
+    "/api/v1/auth/logout": {
+      "post": {
+        "summary": "User logout",
+        "description": "Invalidate active user session and log audit event.",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Logout successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardSuccessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/forget-password": {
       "post": {
         "summary": "Request password reset OTP",
@@ -1752,6 +1778,87 @@
           },
           "401": {
             "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/profile": {
+      "put": {
+        "summary": "Update authenticated user profile",
+        "description": "Update name, username, email, phone number, address, and authorised signatory. Requires valid token.",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Super Administrator"
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "example": "Super Administrator"
+                  },
+                  "username": {
+                    "type": "string",
+                    "example": "admin"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "admin@example.com"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "0522-3189685, 9452679795"
+                  },
+                  "phones": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "phoneNumber": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string",
+                    "example": "Shop No. 17, City Trade Centre"
+                  },
+                  "authorisedSignatory": {
+                    "type": "string",
+                    "example": "Dr. Abha Mishra, MBBS, MD, PATH"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User profile updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardSuccessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error or username already taken"
+          },
+          "401": {
+            "description": "Unauthorized - token missing or invalid"
           }
         }
       }

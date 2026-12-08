@@ -3,6 +3,7 @@ const Test = require('../models/Test');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
 const { logAuditEvent } = require('./audit.service');
+const { withCatalogueShortNames } = require('./catalogueShortNames.service');
 
 const getTestGroups = async (laboratoryId) => {
   const filter = {};
@@ -20,7 +21,8 @@ const getTestGroups = async (laboratoryId) => {
     .sort({ order: 1, name: 1 })
     .lean();
 
-  const groups = rawGroups.map((group) => {
+  const catalogue = await withCatalogueShortNames(laboratoryId, rawGroups);
+  const groups = catalogue.map((group) => {
     const derivedTestNames = [];
     const derivedTestIds = [];
 

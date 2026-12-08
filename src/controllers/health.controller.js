@@ -12,6 +12,7 @@ const checkHealth = (req, res) => {
     database: {
       status: dbStatus,
       readyState: mongoose.connection.readyState,
+      name: mongoose.connection.name || null,
     },
     memory: {
       rss: `${Math.round(memoryUsage.rss / 1024 / 1024)}MB`,

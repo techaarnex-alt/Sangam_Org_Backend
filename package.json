@@ -1,7 +1,7 @@
 {
-  "name": "cell-cited-pathology-backend",
+  "name": "sangam-pathology-backend",
   "version": "1.0.0",
-  "description": "Production-ready backend for Cell Cited Pathology Lab (CCPL)",
+  "description": "Production-ready backend for New Sangam Diagnostic Centre",
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
@@ -14,13 +14,13 @@
   "keywords": [
     "pathology",
     "laboratory",
-    "cell-cited",
+    "sangam",
     "express",
     "mongodb",
     "mongoose",
     "swagger"
   ],
-  "author": "Cell Cited Pathology Lab",
+  "author": "New Sangam Diagnostic Centre",
   "license": "ISC",
   "dependencies": {
     "bcryptjs": "^3.0.3",

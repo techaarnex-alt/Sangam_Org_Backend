@@ -27,7 +27,7 @@ const connectDB = async () => {
 
   mongoose.connection.on('connected', () => {
     isConnected = true;
-    console.log('[MongoDB] Connected to database successfully.');
+    console.log(`[MongoDB] Connected to database "${mongoose.connection.name}" successfully.`);
   });
 
   mongoose.connection.on('error', (err) => {

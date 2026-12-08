@@ -1,27 +1,11 @@
-const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const env = require('../config/env');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
 const User = require('../models/User');
 const Laboratory = require('../models/Laboratory');
 const { logAuditEvent } = require('./audit.service');
 const emailService = require('./email.service');
-
-const signToken = (user) => {
-  return jwt.sign(
-    {
-      id: user._id,
-      username: user.username,
-      role: user.role,
-      laboratoryId: user.laboratoryId,
-    },
-    env.JWT_SECRET,
-    {
-      expiresIn: env.JWT_EXPIRES_IN,
-    }
-  );
-};
+const sessions = require('./session.service');
 
 const login = async (username, password, req = null) => {
   const clean = String(username || '').toLowerCase().trim();
@@ -42,10 +26,21 @@ const login = async (username, password, req = null) => {
     throw ApiError.unauthorized('Invalid username or password', ERROR_CODES.AUTHENTICATION_ERROR);
   }
 
+  // A populated reference becomes null when the referenced laboratory document
+  // does not exist. Do not issue a token (or surface an internal TypeError) for
+  // an account with a broken tenant reference.
+  if (!user.laboratoryId) {
+    throw ApiError.badRequest(
+      'This user is linked to a laboratory that does not exist. Restore the user laboratory reference or create the matching laboratory before signing in.',
+      null,
+      ERROR_CODES.BAD_REQUEST
+    );
+  }
+
   user.lastLoginAt = new Date();
   await user.save();
 
-  const token = signToken(user);
+  const session = await sessions.start(user);
 
   await logAuditEvent({
     laboratoryId: user.laboratoryId._id || user.laboratoryId,
@@ -57,17 +52,7 @@ const login = async (username, password, req = null) => {
     req,
   });
 
-  return {
-    user: {
-      id: user._id,
-      name: user.name,
-      username: user.username,
-      email: user.email,
-      role: user.role,
-      laboratory: user.laboratoryId,
-    },
-    token,
-  };
+  return session;
 };
 
 const getMe = async (userId) => {
@@ -132,7 +117,7 @@ const forgetPassword = async ({ email, username }, req = null) => {
     req,
   });
 
-  // Mask email for privacy (e.g. a***n@cellcited.com)
+  // Mask email for privacy (e.g. a***n@example.com)
   const [localPart, domain] = user.email.split('@');
   const maskedLocal = localPart.length <= 2
     ? localPart[0] + '*'
@@ -185,6 +170,7 @@ const resetPassword = async ({ email, username, otp, newPassword }, req = null) 
   user.resetPasswordOtp = undefined;
   user.resetPasswordExpires = undefined;
   await user.save();
+  await sessions.revokeUser(user._id);
 
   await logAuditEvent({
     laboratoryId: user.laboratoryId,
@@ -211,25 +197,10 @@ const resetPasswordLoggedIn = async ({ authHeader, oldPassword, newPassword, con
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw ApiError.unauthorized('Authentication token is required to reset password for logged-in user', ERROR_CODES.UNAUTHORIZED);
     }
-    const token = authHeader.split(' ')[1];
-    let decoded;
-    try {
-      decoded = jwt.verify(token, env.JWT_SECRET);
-    } catch (err) {
-      if (err.name === 'TokenExpiredError') {
-        throw ApiError.unauthorized('Session has expired, please log in again', ERROR_CODES.UNAUTHORIZED);
-      }
-      throw ApiError.unauthorized('Invalid authentication token', ERROR_CODES.UNAUTHORIZED);
-    }
-    user = await User.findById(decoded.id).select('+password');
-    if (!user || !user.isActive) {
-      throw ApiError.unauthorized('User account not found or deactivated', ERROR_CODES.UNAUTHORIZED);
-    }
-  } else {
-    if (!user.password) {
-      user = await User.findById(user._id).select('+password');
-    }
+    const identity = await sessions.authenticateAccess(authHeader.split(' ')[1]);
+    user = identity.user;
   }
+  if (!user.password) user = await User.findById(user._id).select('+password');
 
   // 2. Validate input fields
   if (!oldPassword) {
@@ -255,6 +226,7 @@ const resetPasswordLoggedIn = async ({ authHeader, oldPassword, newPassword, con
   user.resetPasswordOtp = undefined;
   user.resetPasswordExpires = undefined;
   await user.save();
+  await sessions.revokeUser(user._id);
 
   await logAuditEvent({
     laboratoryId: user.laboratoryId,
@@ -392,5 +364,4 @@ module.exports = {
   forgetPassword,
   resetPassword,
   resetPasswordLoggedIn,
-  signToken,
 };

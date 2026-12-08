@@ -30,7 +30,17 @@ async function loadLinkedMasters(laboratoryId, references, session = null) {
     _id: { $in: ids },
     $or: [{ laboratoryId }, { laboratoryId: null }],
   }).session(session).lean();
-  return new Map(records.map((record) => [String(record._id), record]));
+  const byId = new Map(records.map((record) => [String(record._id), record]));
+  const missingIds = ids.filter((id) => !byId.has(id));
+  if (laboratoryId && missingIds.length) {
+    const labId = String(laboratoryId);
+    const imported = await Test.collection.find({
+      _id: { $in: missingIds },
+      laboratoryId: { $in: [new mongoose.Types.ObjectId(labId), labId] },
+    }, { session: session || undefined }).toArray();
+    for (const record of imported) byId.set(String(record._id), record);
+  }
+  return byId;
 }
 
 async function loadMastersByName(laboratoryId, names = [], session = null) {

@@ -285,13 +285,67 @@ PORT=5000
 NODE_ENV=development
 MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/sangam?retryWrites=true&w=majority
 JWT_SECRET=<generate-a-long-random-secret>
-JWT_EXPIRES_IN=1d
 CLIENT_URL=http://localhost:5173,http://localhost:3000
+SESSION_REFRESH_DAYS=7
+SESSION_IDLE_MINUTES=20
+SESSION_COOKIE_SAME_SITE=lax
+SESSION_COOKIE_SECURE=false
+TRUST_PROXY_HOPS=0
 ```
+
+Access JWTs expire after 15 minutes. The global session policy supports 1–7 days
+of absolute validity and 15–30 minutes of inactivity. A laboratory document can
+tighten those limits through `sessionPolicy.refreshDays` and
+`sessionPolicy.idleMinutes`. Access and refresh validation use MongoDB session
+state. Password changes, logout, and detected refresh reuse revoke sessions.
+Legacy access tokens require users to sign in again.
+
+In production use HTTPS, a random secret of at least 32 bytes, and an exact
+comma-separated list of frontend HTTPS origins in `CLIENT_URL`. Production
+refresh cookies always use Secure and HttpOnly. Use the default SameSite=Lax
+for same-site deployments. For genuinely cross-site deployments,
+`SESSION_COOKIE_SAME_SITE=none` also requires the browser to permit third-party
+cookies. Prefer a same-site API host or reverse proxy. Set `TRUST_PROXY_HOPS`
+only to the verified hop count when direct access to the backend is blocked.
+The MongoDB application user must be able to create the session and write
+reservation indexes.
+
+`POST /api/v1/auth/login`, `/refresh`, and `/logout` manage the refresh cookie.
+Browser requests include credentials and `X-Sangam-Session: 1`. The same header
+and a Bearer token are required at `POST /api/v1/auth/activity`. Only trusted
+UI interactions send activity. Production authentication limits are shared
+across API instances through MongoDB.
+
+The browser keeps access tokens and open form drafts in memory. The session
+dialog hides the workspace until the same user, laboratory, and role are
+authenticated. A full reload restores authentication through the cookie.
+Unsaved drafts require the original tab to remain open.
+
+Protected writes accept an `Idempotency-Key` and reserve it for 24 hours before
+business logic runs. Duplicate submissions return `409 DUPLICATE_REQUEST`.
+If delivery is uncertain, reconcile against the saved record before starting a
+new operation. The reservation stores no request or response data.
 
 ---
 
 ## 10. Installation & Execution
+
+### Formula Management
+
+Administrators and pathologists can open **Formula Management** or follow **Formula mapping** from a catalogue parameter. Formulas are versioned in `formulas`. Mappings are keyed by laboratory, test and stable parameter ID in `parameterconfigurations`. Reports store calculated values and formula snapshots in embedded report items.
+
+1. Create a formula draft or choose **Import JSON drafts** and preview a versioned JSON export. Review every definition, reference, unit and calculation with the laboratory before use.
+2. Test the draft with synthetic inputs, approve the version and activate it.
+3. Select a test and parameter, map every dependency, validate the mapping, then save and approve the mapping draft. Approved versions using collection demographics or specimen metadata require a verified metadata workflow.
+4. For retirement, open each mapped parameter and approve its replacement or unassignment before deactivating or archiving the formula. Approved and historically referenced versions are protected from deletion.
+
+New formula API operations under `/api/v1/formulas` include `POST /import/preview`, `POST /import/drafts`, `POST /:id/duplicate`, `POST /:id/archive`, `DELETE /:id`, and `GET /:id/audit`. Lifecycle writes accept `expectedRevision` for optimistic concurrency. Mapping validation, draft saves and approval use `POST /validate-formula`, `PATCH /configuration-draft` and `POST /approve-config` below `/api/v1/test-catalogue/tests/:testId/parameters/:paramId`. Result Entry uses the existing results preview and save endpoints.
+
+`POST /api/v1/formulas/assignments/bulk` accepts up to 20 distinct target mappings. Preview checks references, units and revisions. Saving commits only mapping drafts in one transaction. Each target still goes through configuration approval and cycle validation before clinical use.
+
+Before a production import, back up the target laboratory's formula and parameter configuration collections, review the preview, and record the imported keys. The import accepts definitions and keys, creates unapproved drafts only and skips existing keys. Source IDs, laboratory ownership, approvals and assignments are excluded. To roll back an unused import, delete the corresponding unapproved drafts. For formulas already approved or used, revert through reviewed unassignment or reassignment and archival. Keep historical report snapshots.
+
+Deployment requires a transactional MongoDB replica set. Verify the unique formula and configuration indexes can be built before rollout. Deploy backend and frontend together, then test the workflow in a review laboratory using synthetic inputs.
 
 ### Prerequisites
 - Node.js v20+ and npm

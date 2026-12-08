@@ -1,17 +1,21 @@
 const fs = require('fs');
 const path = require('path');
+const { SANGAM_LABORATORY } = require('../src/constants/laboratory');
 const { connectDB, disconnectDB } = require('../src/config/db');
 const { Laboratory, Test, TestGroup, Doctor } = require('../src/models');
 
 const run = async () => {
+  const sourceFile = process.argv[2];
+  if (!sourceFile) throw new Error('Pass the path to a legacy catalogue source file.');
+
   await connectDB();
-  const lab = await Laboratory.findOne({ code: 'CCPL' });
+  const lab = await Laboratory.findOne({ code: SANGAM_LABORATORY.code });
   if (!lab) {
-    console.error('Laboratory CCPL not found!');
+    console.error(`Laboratory ${SANGAM_LABORATORY.code} not found!`);
     process.exit(1);
   }
 
-  const mainJsxPath = path.resolve(__dirname, '../../Cell cited pathology/Cell cited pathology/src/main.jsx');
+  const mainJsxPath = path.resolve(sourceFile);
   const content = fs.readFileSync(mainJsxPath, 'utf-8');
 
   // Extract DEFAULT_DOCTORS
@@ -63,7 +67,7 @@ const run = async () => {
         name: doc.name,
         referralPercentage: doc.referralPercentage || 0,
         specialty: doc.specialty || 'Referring Doctor',
-        address: 'Barabanki',
+        address: doc.address || '',
       });
       console.log(`Added doctor: ${doc.name}`);
     }

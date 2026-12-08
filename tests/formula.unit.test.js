@@ -288,12 +288,12 @@ test('Sample Collection hydration attaches verified specimen context and resolve
     },
   };
 
-  const incompleteReport = { reportNumber: 'CCPL-R-9001', sampleType: 'Blood', collectedOn: '', items: [tlc, anc] };
+  const incompleteReport = { reportNumber: 'SD-R-9001', sampleType: 'Blood', collectedOn: '', items: [tlc, anc] };
   assert.equal(hydrateCompatibleSpecimenContexts(incompleteReport, '507f1f77bcf86cd799439011'), false);
   assert.equal(anc.specimenContext, undefined);
 
   const report = {
-    reportNumber: 'CCPL-R-9002',
+    reportNumber: 'SD-R-9002',
     sampleType: 'Blood',
     collectedOn: '02/12/2026',
     createdAt: new Date('2026-12-02T09:30:00.000Z'),
@@ -301,9 +301,9 @@ test('Sample Collection hydration attaches verified specimen context and resolve
   };
 
   assert.equal(hydrateCompatibleSpecimenContexts(report, '507f1f77bcf86cd799439011'), true);
-  assert.equal(tlc.specimenContext.specimenId, 'CCPL-R-9002');
+  assert.equal(tlc.specimenContext.specimenId, 'SD-R-9002');
   assert.equal(tlc.specimenContext.specimenType, 'Blood');
-  assert.equal(anc.specimenContext.specimenId, 'CCPL-R-9002');
+  assert.equal(anc.specimenContext.specimenId, 'SD-R-9002');
   assert.equal(urineRow.specimenContext, undefined);
 
   for (const binding of anc.formulaSnapshot.bindings) {

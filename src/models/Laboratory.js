@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { SANGAM_LABORATORY } = require('../constants/laboratory');
 
 const laboratorySchema = new mongoose.Schema(
   {
@@ -14,7 +15,7 @@ const laboratorySchema = new mongoose.Schema(
       unique: true,
       uppercase: true,
       trim: true,
-      default: 'CCPL',
+      default: SANGAM_LABORATORY.code,
     },
     address: {
       type: String,
@@ -23,40 +24,44 @@ const laboratorySchema = new mongoose.Schema(
     },
     phones: {
       type: [String],
-      default: ['9554448906', '6307342505', '8601463398'],
+      default: () => [...SANGAM_LABORATORY.phones],
     },
     email: {
       type: String,
       trim: true,
       lowercase: true,
-      default: 'ccpath11@gmail.com',
+      default: SANGAM_LABORATORY.email,
     },
     medicalCertificate: {
       type: String,
       trim: true,
-      default: 'CMEE26151240',
+      default: SANGAM_LABORATORY.medicalCertificate,
     },
     authorisedSignatory: {
       type: String,
       trim: true,
-      default: 'Dr. Sanjay Singh, MBBS, MD Pathologist',
+      default: SANGAM_LABORATORY.authorisedSignatory,
     },
     registrationDetails: {
       type: String,
       trim: true,
-      default: 'Provisional registration certificate issued by Office of the Chief Medical Officer, Barabanki',
+      default: SANGAM_LABORATORY.registrationDetails,
     },
     letterheadAssetUrl: {
       type: String,
-      default: '/report-letterhead.jpg',
+      default: SANGAM_LABORATORY.letterheadAssetUrl,
     },
     watermarkAssetUrl: {
       type: String,
-      default: '/report-watermark.png',
+      default: SANGAM_LABORATORY.watermarkAssetUrl,
     },
     timezone: {
       type: String,
       default: 'Asia/Kolkata',
+    },
+    sessionPolicy: {
+      refreshDays: { type: Number, min: 1, max: 7 },
+      idleMinutes: { type: Number, min: 15, max: 30 },
     },
     isActive: {
       type: Boolean,
