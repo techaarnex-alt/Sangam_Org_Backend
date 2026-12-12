@@ -40,6 +40,7 @@ const { ROLES } = require('../constants/roles');
  *         description: Laboratory profile updated successfully
  */
 router.get('/', laboratoryController.getProfile);
+router.get('/branding', authenticate, authorize(ROLES.ADMINISTRATOR), laboratoryController.getBranding);
 router.patch(
   '/',
   authenticate,

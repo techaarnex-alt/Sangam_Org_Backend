@@ -199,9 +199,9 @@ const updatePatient = async (laboratoryId, id, data, actor = null, req = null) =
   await patient.save();
   await patient.populate('doctorId', 'doctorCode name specialty referralPercentage');
 
-  // Keep patient snapshots on reports in sync
+  // Update open report demographics while preserving finalized snapshots.
   await Report.updateMany(
-    { laboratoryId, patientId: patient._id },
+    { laboratoryId, patientId: patient._id, status: 'Draft' },
     {
       $set: {
         'patientSnapshot.name': patient.name,

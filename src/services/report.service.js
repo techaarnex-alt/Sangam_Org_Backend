@@ -37,6 +37,46 @@ const actorObjectIdFor = (actor, report, laboratoryId) => {
   return candidates.find((candidate) => mongoose.isValidObjectId(candidate)) || null;
 };
 
+const ParameterConfiguration = require('../models/ParameterConfiguration');
+const { loadReportDesign } = require('./reportDesign.service');
+const { getAbnormalSettings } = require('./abnormalSettings.service');
+const { resolveRange } = require('./clinicalRange.service');
+
+async function hydrateClinicalRanges(laboratoryId, report, session = null) {
+  if (report.patientId) {
+    const patient = await Patient.findOne({ _id: report.patientId, laboratoryId })
+      .select('gender age ageUnit').session(session).lean();
+    if (patient) {
+      for (const field of ['gender', 'age', 'ageUnit']) {
+        if (patient[field] != null) report.patientSnapshot[field] = patient[field];
+      }
+    }
+  }
+  const testIds = report.items.flatMap((row) => [row.bookableTestId, row.testId].filter(Boolean).map(String));
+  if (!testIds.length) return;
+  const approved = await ParameterConfiguration.find({
+    laboratoryId, testId: { $in: testIds }, rangeApproved: { $exists: true },
+  }).select('testId parameterId rangeApproved').session(session).lean();
+  const key = (testId, paramId) => JSON.stringify([String(testId ?? ''), String(paramId ?? 'primary')]);
+  const settings = await getAbnormalSettings(laboratoryId, session);
+  const byId = new Map(approved.map((entry) => [key(entry.testId, entry.parameterId), entry.rangeApproved]));
+  for (const row of report.items) {
+    const config = byId.get(key(row.bookableTestId, row.parameterDefId)) ||
+      (row.parameterDefId === row.bookableTestId ? byId.get(key(row.bookableTestId, 'primary')) : null) ||
+      byId.get(key(row.testId, 'primary'));
+    if (row.sourceRangeSnapshot == null || !row.sourceRangeSnapshot && row.rangeSnapshot) {
+      row.sourceRangeSnapshot = row.rangeSnapshot || '';
+    }
+    const selected = resolveRange(config?.ranges, report.patientSnapshot, row.unitSnapshot, row.sourceRangeSnapshot);
+    row.rangeSnapshot = selected.display;
+    row.referenceBounds = selected.bounds;
+    row.referenceRangeReview = selected.review;
+    row.referenceRangeVersion = config?.version;
+    row.appliedReferenceRangeId = selected.id;
+    row.abnormalSettingsSnapshot = { ...settings, enabled: settings.enabled && config?.flaggingEnabled !== false };
+  }
+}
+
 async function hydrateDraftMissingRanges(laboratoryId, report, groups = [], session = null) {
   if (!report || report.status === REPORT_STATUS.FINAL || !Array.isArray(report.items)) return false;
   const missing = report.items.filter((row) => !String(row.rangeSnapshot || '').trim() || !String(row.unitSnapshot || '').trim());
@@ -122,6 +162,7 @@ const getReports = async (laboratoryId, query = {}) => {
 
   const [reports, total] = await Promise.all([
     Report.find(filter)
+      .select('-reportDesignSnapshot.assets -finalizedRevisions.reportDesignSnapshot.assets')
       .populate('finalisedBy', 'name role')
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
@@ -159,6 +200,14 @@ const getReports = async (laboratoryId, query = {}) => {
   };
 };
 
+const getCurrentReportLayout = async (laboratoryId, reportId) => {
+  if (!laboratoryId) throw ApiError.forbidden('Laboratory context is required.');
+  if (!mongoose.isValidObjectId(reportId)) throw ApiError.badRequest('Invalid report ID.');
+  const report = await Report.findOne({ _id: reportId, laboratoryId }).select('items.bookableTestId items.testId').lean();
+  if (!report) throw ApiError.notFound('Report not found', ERROR_CODES.NOT_FOUND);
+  return loadReportDesign(laboratoryId, report.items || []);
+};
+
 const getReportById = async (laboratoryId, id) => {
   const report = await Report.findOne({ _id: id, laboratoryId })
     .populate('finalisedBy', 'name role')
@@ -179,13 +228,11 @@ const getReportById = async (laboratoryId, id) => {
 
   if (Array.isArray(report.items)) {
     if (report.status === REPORT_STATUS.DRAFT) {
-      const rangeHydrated = await hydrateDraftMissingRanges(laboratoryId, report, groups);
-      const specimenHydrated = hydrateCompatibleSpecimenContexts(report, actorObjectIdFor(null, report, laboratoryId));
-      const staleManualMetadata = report.items.some((item) => !item.formulaSnapshot &&
-        (item.calculation != null || (!item.resultConfig && item.resultDisplay != null)));
-      if (rangeHydrated || specimenHydrated || staleManualMetadata) {
-        recalculate(report);
-      }
+      await hydrateDraftMissingRanges(laboratoryId, report, groups);
+      hydrateCompatibleSpecimenContexts(report, actorObjectIdFor(null, report, laboratoryId));
+      await hydrateClinicalRanges(laboratoryId, report);
+      recalculate(report);
+      report.reportDesignSnapshot = await loadReportDesign(laboratoryId, report.items);
     }
     if (report.hasCustomItemOrder) {
       report.items.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
@@ -194,11 +241,15 @@ const getReportById = async (laboratoryId, id) => {
     }
   }
 
-  const invoice = await Invoice.findOne({ reportId: report._id, laboratoryId }).lean();
+  const [invoice, currentAbnormalSettings] = await Promise.all([
+    Invoice.findOne({ reportId: report._id, laboratoryId }).lean(),
+    report.status === REPORT_STATUS.FINAL ? getAbnormalSettings(laboratoryId) : null,
+  ]);
 
   return {
     ...report,
     invoice,
+    showFinalFlags: currentAbnormalSettings?.showFinal,
   };
 };
 
@@ -505,8 +556,9 @@ const createReport = async (laboratoryId, data, actor = null, req = null, parent
         const linkedMaster = masters.get(referenceId(p.testId));
         const master = linkedMaster || findUniqueMasterForParam(mastersByName, p.name, group.name, unitFromParamOrParent);
         const unitSnapshot = resolveParameterUnit(p.unit, master?.unit) || (params.length === 1 ? String(t.unit || '').trim() : '');
-        const singleParentRange = params.length === 1 ? String(t.referenceRange || t.range || '').trim() : '';
-        const rangeSnapshot = resolveParameterRange(p, master, unitSnapshot, singleParentRange);
+        const singleParentRange = params.length === 1 ? (t.referenceRange || t.range || '') : '';
+        const sourceRangeSnapshot = resolveParameterRange(p, master, unitSnapshot, singleParentRange, { preserveStructure: true });
+        const rangeSnapshot = typeof sourceRangeSnapshot === 'string' ? sourceRangeSnapshot : '';
         reportItems.push({
           _id: new mongoose.Types.ObjectId(),
           laboratoryId,
@@ -519,6 +571,7 @@ const createReport = async (laboratoryId, data, actor = null, req = null, parent
           parameterDefId: parameterId(p),
           parentPanelName: isPanel || testType === 'panel' ? t.name : '',
           unitSnapshot,
+          sourceRangeSnapshot,
           rangeSnapshot,
           categorySnapshot: group.name,
           rateSnapshot: rate, // Snapshot of parent booked service rate
@@ -549,11 +602,12 @@ const createReport = async (laboratoryId, data, actor = null, req = null, parent
       sampleType,
       collectedOn,
       laboratoryId,
-      patientSnapshot: { gender: patient.gender },
+      patientSnapshot: { gender: patient.gender, age: patient.age, ageUnit: patient.ageUnit },
       items: reportItems,
       createdAt: now,
     };
     hydrateCompatibleSpecimenContexts(draftContextTarget, actorObjectIdFor(actor, null, laboratoryId));
+    await hydrateClinicalRanges(laboratoryId, draftContextTarget, session);
     recalculate(draftContextTarget);
 
     const [report] = await Report.create(
@@ -724,6 +778,7 @@ const applyApprovedFormulas = async (laboratoryId, reportId, expectedVersion, ac
     const staleManualMetadata = report.items.some((item) => !item.formulaSnapshot &&
       (item.calculation != null || (!item.resultConfig && item.resultDisplay != null)));
     if (applied || rangeHydrated || specimenHydrated || staleManualMetadata) {
+      await hydrateClinicalRanges(laboratoryId, report, session);
       recalculate(report);
       await saveReportRevision(report);
       await logAuditEvent({ laboratoryId, actorId: actor._id, actorRole: actor.role, entityType: 'Report',
@@ -746,6 +801,7 @@ const previewResults = async (laboratoryId, reportId, inputs) => {
   if (!report) throw ApiError.notFound('Report not found.');
   requireDraft(report);
   hydrateCompatibleSpecimenContexts(report, actorObjectIdFor(null, report, laboratoryId));
+  await hydrateClinicalRanges(laboratoryId, report);
   applyObservations(report, inputs);
   return report.items;
 };
@@ -817,6 +873,7 @@ const saveCalculationInputs = async (laboratoryId, reportId, data, actor, req) =
       report.calculationInputs.push({ outputItemId: row._id, variable: input.variable, value: String(input.value),
         unit: binding.sourceUnit, specimenContext, recordedBy: actor._id, recordedAt: new Date() });
     }
+    await hydrateClinicalRanges(laboratoryId, report, session);
     recalculate(report);
     await saveReportRevision(report);
     await logAuditEvent({ laboratoryId, actorId: actor._id, actorRole: actor.role, entityType: 'Report', entityId: report._id,
@@ -837,7 +894,9 @@ const updateResults = async (laboratoryId, reportId, itemsInput = [], actor = nu
   }
   const beforeJson = report.toObject();
   hydrateCompatibleSpecimenContexts(report, actorObjectIdFor(actor, report, laboratoryId));
+  await hydrateClinicalRanges(laboratoryId, report);
   applyObservations(report, items, actor);
+  if (itemsInput.interpretation !== undefined) report.interpretation = itemsInput.interpretation;
   await saveReportRevision(report);
 
   await logAuditEvent({
@@ -943,7 +1002,9 @@ const updateReport = async (laboratoryId, id, data, actor = null, req = null) =>
     }
   }
   hydrateCompatibleSpecimenContexts(report, actorObjectIdFor(actor, report, laboratoryId));
+  await hydrateClinicalRanges(laboratoryId, report);
   applyObservations(report, data.items || data.tests || [], actor);
+  if (data.interpretation !== undefined) report.interpretation = data.interpretation;
   await saveReportRevision(report);
 
   await logAuditEvent({
@@ -960,6 +1021,10 @@ const updateReport = async (laboratoryId, id, data, actor = null, req = null) =>
 
   return report;
 };
+
+const isCalculatedRow = (item) => Boolean(item.formulaSnapshot || item.resultConfig?.control === 'calculated');
+const isResolvedCalculation = (item) => Boolean(item.formulaSnapshot &&
+  String(item.value ?? '').trim() && ['CALCULATED', 'OVERRIDDEN'].includes(item.calculation?.status));
 
 const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, req = null) => {
   const report = await Report.findOne({ _id: reportId, laboratoryId });
@@ -987,15 +1052,17 @@ const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, r
 
   const beforeJson = report.toObject();
   hydrateCompatibleSpecimenContexts(report, actorObjectIdFor(actor, report, laboratoryId));
+  await hydrateClinicalRanges(laboratoryId, report);
   applyObservations(report, data.items || [], actor);
-  const optionalUnresolved = report.items.filter((item) => item.optional && item.formulaSnapshot && !String(item.value ?? '').trim());
+  const optionalUnresolved = report.items.filter((item) => item.optional && isCalculatedRow(item) && !isResolvedCalculation(item));
   if (optionalUnresolved.some((item) => !String(item.remark ?? '').trim())) {
     throw ApiError.badRequest('Record a reason in the remarks for each unresolved optional calculation before finalizing.');
   }
-  const missingItems = report.items.filter((item) => !item.optional && !String(item.value ?? '').trim());
+  const missingItems = report.items.filter((item) => !item.optional &&
+    (isCalculatedRow(item) ? !isResolvedCalculation(item) : !String(item.value ?? '').trim()));
   if (missingItems.length > 0) {
     const missingNames = missingItems.map((item) => item.testNameSnapshot);
-    const calculationIssues = missingItems.filter((item) => item.formulaSnapshot || item.resultConfig?.control === 'calculated')
+    const calculationIssues = missingItems.filter(isCalculatedRow)
       .map((item) => item.testNameSnapshot + ' (' + (item.calculation?.message || 'Approved calculation is unavailable') + ')');
     throw new ApiError(
       400,
@@ -1006,6 +1073,8 @@ const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, r
     );
   }
 
+  if (data.interpretation !== undefined) report.interpretation = data.interpretation;
+  report.reportDesignSnapshot = await loadReportDesign(laboratoryId, report.items);
   report.$where = { status: report.status };
   report.status = REPORT_STATUS.FINAL;
   report.finalisedAt = new Date();
@@ -1059,7 +1128,8 @@ const reopenReport = async (laboratoryId, reportId, { reason }, actor = null, re
   report.status = REPORT_STATUS.DRAFT;
   report.finalizedRevisions.push({
     version: report.version, reportedOn: report.reportedOn, finalisedAt: report.finalisedAt,
-    finalisedBy: report.finalisedBy, items: report.items.map((item) => item.toObject()), calculationInputs: report.calculationInputs,
+    finalisedBy: report.finalisedBy, interpretation: report.interpretation, reportDesignSnapshot: report.reportDesignSnapshot,
+    patientSnapshot: report.patientSnapshot?.toObject(), items: report.items.map((item) => item.toObject()), calculationInputs: report.calculationInputs,
   });
   report.reopenedAt = new Date();
   report.reopenedBy = actor?._id || null;
@@ -1088,9 +1158,7 @@ const requestDocument = async (laboratoryId, reportId, options = {}, actor = nul
     throw ApiError.notFound('Report not found', ERROR_CODES.NOT_FOUND);
   }
   if (report.status !== REPORT_STATUS.FINAL) {
-    const unresolved = report.items.filter((item) => !item.optional &&
-      (item.formulaSnapshot || item.resultConfig?.control === 'calculated') &&
-      (!item.value?.trim() || !['CALCULATED', 'OVERRIDDEN'].includes(item.calculation?.status)));
+    const unresolved = report.items.filter((item) => !item.optional && isCalculatedRow(item) && !isResolvedCalculation(item));
     if (unresolved.length) {
       throw ApiError.badRequest('Save valid calculation results before generating the report. Review ' +
         unresolved.map((item) => item.testNameSnapshot).join(', ') + '.');
@@ -1205,6 +1273,7 @@ const reorderReportItems = async (laboratoryId, reportId, orderedItemIds = [], a
 module.exports = {
   getReports,
   getReportById,
+  getCurrentReportLayout,
   createReport,
   updateResults,
   saveCalculationInputs,

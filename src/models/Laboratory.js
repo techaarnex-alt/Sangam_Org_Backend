@@ -47,6 +47,8 @@ const laboratorySchema = new mongoose.Schema(
       trim: true,
       default: SANGAM_LABORATORY.registrationDetails,
     },
+    logoAssetUrl: String,
+    signatureAssetUrl: String,
     letterheadAssetUrl: {
       type: String,
       default: SANGAM_LABORATORY.letterheadAssetUrl,

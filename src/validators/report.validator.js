@@ -36,6 +36,7 @@ const resultItemSchema = Joi.object({
 });
 
 const updateResultsSchema = Joi.object({
+  interpretation: Joi.string().trim().max(4000).allow(''),
   expectedVersion: Joi.number().integer().positive(),
   items: Joi.array().items(resultItemSchema).required().messages({
     'any.required': 'Results items array is required',
@@ -43,6 +44,7 @@ const updateResultsSchema = Joi.object({
 });
 
 const finalizeReportSchema = Joi.object({
+  interpretation: Joi.string().trim().max(4000).allow(''),
   items: Joi.array().items(resultItemSchema).default([]),
   expectedVersion: Joi.number().integer(),
   reportedOn: Joi.string().trim().allow(''),
@@ -70,6 +72,7 @@ const queryReportSchema = Joi.object({
 });
 
 const updateReportSchema = Joi.object({
+  interpretation: Joi.string().trim().max(4000).allow(''),
   status: Joi.string().valid(...Object.values(REPORT_STATUS)),
   sampleType: Joi.string().trim().allow(''),
   registeredOn: Joi.string().trim().allow(''),

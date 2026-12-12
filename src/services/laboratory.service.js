@@ -2,6 +2,7 @@ const { SANGAM_LABORATORY } = require('../constants/laboratory');
 const Laboratory = require('../models/Laboratory');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
+const { brandingFields, validateBrandingAsset } = require('../utils/laboratoryBranding');
 const { logAuditEvent } = require('./audit.service');
 
 const getLaboratoryProfile = async (laboratoryId) => {
@@ -16,8 +17,10 @@ const getLaboratoryProfile = async (laboratoryId) => {
 };
 
 const updateLaboratoryProfile = async (laboratoryId, data, actor = null, req = null) => {
+  const updatingBranding = brandingFields.some((field) => data[field] !== undefined);
+  if (updatingBranding && !laboratoryId) throw ApiError.forbidden('Laboratory context is required.');
   let lab = await Laboratory.findById(laboratoryId);
-  if (!lab) {
+  if (!lab && !updatingBranding) {
     lab = await Laboratory.findOne({ code: SANGAM_LABORATORY.code });
   }
   if (!lab) {
@@ -34,13 +37,13 @@ const updateLaboratoryProfile = async (laboratoryId, data, actor = null, req = n
     'medicalCertificate',
     'authorisedSignatory',
     'registrationDetails',
-    'letterheadAssetUrl',
-    'watermarkAssetUrl',
+    ...brandingFields,
     'timezone',
   ];
 
   for (const field of allowedFields) {
     if (data[field] !== undefined) {
+      if (brandingFields.includes(field)) validateBrandingAsset(field, data[field]);
       lab[field] = data[field];
     }
   }

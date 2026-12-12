@@ -4,7 +4,7 @@ const { matchFormulaTarget } = require('../utils/formulaTargets');
 const { calculateReport } = require('../utils/formulaGraph');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
-const { getResultFlag } = require('../utils/referenceRange');
+const { getResultFlag, numberFrom } = require('../utils/referenceRange');
 const { isDeepStrictEqual } = require('node:util');
 
 async function snapshotConfigurations(laboratoryId, rows, session, { formulasOnly = false, refreshStale = false } = {}) {
@@ -39,6 +39,9 @@ async function snapshotConfigurations(laboratoryId, rows, session, { formulasOnl
     row.optional = result ? !result.required : row.optional;
     if (config?.formula || result?.control === 'calculated') {
       row.value = '';
+    } else if (result?.control === 'select') {
+      const defaultOption = result.options.find((option) => option.isActive && option.value === String(row.value ?? ''));
+      setObservedValue(row, { optionIds: defaultOption ? [defaultOption.id] : [] });
     } else {
       row.value = row.value ?? '';
       row.resultDisplay = undefined;
@@ -107,7 +110,15 @@ function recalculate(report) {
       }
     }
     if (!['select', 'radio', 'multi-select'].includes(row.resultConfig?.control)) {
-      row.resultFlag = getResultFlag(row.value, row.rangeSnapshot, row.alertableSnapshot, report.patientSnapshot?.gender);
+      row.resultFlag = row.abnormalSettingsSnapshot?.enabled === false || ['qualitative', 'document', 'multiline'].includes(row.inputType) && row.referenceBounds ? '' : getResultFlag(row.value, row.rangeSnapshot, row.alertableSnapshot, report.patientSnapshot?.gender, row.unitSnapshot, row.referenceBounds);
+    }
+    if (row.referenceRangeReview != null) {
+      const classified = row.abnormalSettingsSnapshot?.enabled !== false && row.alertableSnapshot !== false &&
+        row.referenceBounds && !['qualitative', 'document', 'multiline'].includes(row.inputType) && Number.isFinite(numberFrom(row.value)) &&
+        !['select', 'radio', 'multi-select'].includes(row.resultConfig?.control);
+      row.abnormalClassification = classified
+        ? ({ H: 'HIGH', L: 'LOW' }[row.resultFlag] || 'NORMAL')
+        : 'NOT_EVALUATED';
     }
     row.isOutOfRange = Boolean(row.resultFlag);
   }

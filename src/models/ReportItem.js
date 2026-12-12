@@ -27,6 +27,12 @@ const reportItemSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    abnormalSettingsSnapshot: Object,
+    sourceRangeSnapshot: mongoose.Schema.Types.Mixed,
+    referenceBounds: mongoose.Schema.Types.Mixed,
+    referenceRangeReview: Boolean,
+    referenceRangeVersion: Number,
+    appliedReferenceRangeId: String,
     rangeSnapshot: {
       type: String,
       trim: true,
@@ -113,6 +119,7 @@ const reportItemSchema = new mongoose.Schema(
     selectedOptions: { type: Array, default: undefined },
     resultDisplay: String,
     resultFlag: String,
+    abnormalClassification: { type: String, enum: ['HIGH', 'LOW', 'NORMAL', 'NOT_EVALUATED'] },
     optional: {
       type: Boolean,
       default: false,

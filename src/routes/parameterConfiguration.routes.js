@@ -4,6 +4,7 @@ const { aliasesForDependency, normalizeClinicalName } = require('../utils/formul
 const { matchFormulaTarget } = require('../utils/formulaTargets');
 const router = require('express').Router({ mergeParams: true });
 const Joi = require('joi');
+const { isDeepStrictEqual } = require('node:util');
 const mongoose = require('mongoose');
 const Configuration = require('../models/ParameterConfiguration');
 const Formula = require('../models/Formula');
@@ -130,6 +131,74 @@ const setOptions = (draft, options) => {
   draft.result.options = options.map((item, index) => ({ ...item, order: index + 1 }));
 };
 const newId = () => new mongoose.Types.ObjectId().toString();
+
+const { validateRanges, evaluateRange } = require('../services/clinicalRange.service');
+const clinicalRange = Joi.object({
+  id: Joi.string().hex().length(24),
+  name: Joi.string().trim().max(120).required(),
+  gender: Joi.string().valid('All', 'Male', 'Female').required(),
+  minAge: Joi.number().min(0).allow(null),
+  maxAge: Joi.number().min(0).allow(null),
+  ageUnit: Joi.string().valid('Days', 'Months', 'Years').default('Years'),
+  low: Joi.number().allow(null),
+  high: Joi.number().allow(null),
+  includeLow: Joi.boolean().default(true),
+  includeHigh: Joi.boolean().default(true),
+  unit: Joi.string().trim().allow('').max(80).required(),
+  display: Joi.string().trim().max(160).required(),
+  source: Joi.string().trim().allow('').max(300).default(''),
+  notes: Joi.string().trim().allow('').max(1000).default(''),
+  active: Joi.boolean().default(true),
+});
+const clinicalRanges = Joi.array().items(clinicalRange).max(100);
+const changeReason = Joi.string().trim().min(3).max(500).required();
+const rangeUnit = (target) => target.parameter.unit || '';
+function assertRanges(ranges, target) {
+  const message = validateRanges(ranges, rangeUnit(target));
+  if (message) throw ApiError.badRequest(message);
+}
+router.get('/reference-ranges', read((config, req, target) => ({
+  draft: config?.rangeDraft, approved: config?.rangeApproved, history: config?.rangeHistory || [],
+  revision: config?.__v ?? -1, unit: rangeUnit(target),
+})));
+router.post('/reference-ranges/preview', validate(Joi.object({
+  ranges: clinicalRanges.required(),
+  gender: Joi.string().valid('Male', 'Female', 'Other').required(),
+  age: Joi.number().min(0).allow(null),
+  ageUnit: Joi.string().valid('Days', 'Months', 'Years').required(),
+  value: Joi.string().allow('').max(100).required(),
+})), handle(async (req) => {
+  const target = await resolveTarget(req, null);
+  assertRanges(req.body.ranges, target);
+  return evaluateRange(req.body.ranges, req.body, rangeUnit(target), req.body.value);
+}));
+router.put('/reference-ranges', ...write('REFERENCE_RANGE_DRAFT', {
+  ranges: clinicalRanges.required(), reason: changeReason, flaggingEnabled: Joi.boolean().default(true),
+}, (req, draft, target, session, config) => {
+  assertRanges(req.body.ranges, target);
+  const before = config.rangeDraft || config.rangeApproved;
+  const previousRanges = before?.ranges || [];
+  const ranges = req.body.ranges.map((range) => ({
+    ...range, id: range.id && previousRanges.some((previous) => previous.id === range.id) ? range.id : newId(),
+  }));
+  if (new Set(ranges.map((range) => range.id)).size !== ranges.length) throw ApiError.badRequest('Duplicate range IDs.');
+  const retained = new Set(ranges.map((range) => range.id));
+  for (const range of config.rangeApproved?.ranges || []) {
+    if (!retained.has(range.id)) ranges.push({ ...range, active: false });
+  }
+  config.rangeDraft = { ranges, flaggingEnabled: req.body.flaggingEnabled, reason: req.body.reason, modifiedBy: req.user._id, modifiedAt: new Date() };
+  config.rangeHistory.push({ action: 'DRAFT', before, after: config.rangeDraft });
+}));
+router.post('/reference-ranges/approve', ...write('REFERENCE_RANGE_APPROVED', { reason: changeReason },
+  (req, draft, target, session, config) => {
+    if (!config.rangeDraft) throw ApiError.badRequest('Save a draft first.');
+    assertRanges(config.rangeDraft.ranges, target);
+    const before = config.rangeApproved;
+    config.rangeApproved = { ...config.rangeDraft, version: (before?.version || 0) + 1,
+      approvedBy: req.user._id, approvedAt: new Date(), approvalReason: req.body.reason };
+    config.rangeDraft = undefined;
+    config.rangeHistory.push({ action: 'APPROVE', before, after: config.rangeApproved });
+  }));
 
 router.get('/result-config', read((config) => config || null));
 function targetUnitError(definition, unit) {
@@ -368,7 +437,7 @@ router.patch('/formula-config', ...write('FORMULA_DRAFT', { formula: formula.req
   if (req.body.formula) await validateFormula(req, req.body.formula, target, session);
   draft.formula = req.body.formula;
 }));
-router.post('/approve-config', authorize(ROLES.PATHOLOGIST, ROLES.ADMINISTRATOR), ...write('APPROVE_CONFIGURATION', {}, async (req, draft, target, session, config) => {
+async function approveConfiguration(req, draft, target, session, config) {
   if (!draft.result && !draft.formula) throw ApiError.badRequest('Save a draft first.');
   if (['select', 'radio', 'multi-select'].includes(draft.result?.control) && !draft.result.options.some((item) => item.isActive)) {
     throw ApiError.badRequest('Add an active option before approval.');
@@ -403,7 +472,43 @@ router.post('/approve-config', authorize(ROLES.PATHOLOGIST, ROLES.ADMINISTRATOR)
   config.approvedAt = new Date();
   config.approvalHistory.push({ revision: config.isNew ? 0 : config.__v + 1, configuration: structuredClone(draft),
     approvedAt: config.approvedAt, approvedBy: config.approvedBy });
-}));
+}
+
+router.post('/approve-config', authorize(ROLES.PATHOLOGIST, ROLES.ADMINISTRATOR),
+  ...write('APPROVE_CONFIGURATION', {}, approveConfiguration));
+
+const bulkApprovalSchema = Joi.object({
+  entries: Joi.array().min(1).max(20)
+    .unique((first, second) => first.testId === second.testId && first.parameterId === second.parameterId)
+    .items(Joi.object({
+      testId: Joi.string().max(100).required(),
+      parameterId: Joi.string().max(100).required(),
+      expectedRevision: Joi.number().integer().min(0).required(),
+      reviewed: Joi.boolean().valid(true).required(),
+    })).required(),
+});
+
+async function approveBulkConfiguration(req, session) {
+  const approved = [];
+  for (const entry of req.body.entries) {
+    const key = { laboratoryId: req.laboratoryId, testId: entry.testId, parameterId: entry.parameterId };
+    const targetRequest = Object.assign(Object.create(req), {
+      params: { testId: entry.testId, paramId: entry.parameterId },
+      body: { expectedRevision: entry.expectedRevision },
+    });
+    const config = await saveConfig(targetRequest, key, 'APPROVE_CONFIGURATION', async (...args) => {
+      const [, draft, , , current] = args;
+      if (!draft.formula || isDeepStrictEqual(draft, current.approved)) {
+        throw ApiError.conflict('Select a pending formula assignment for each reviewed target.');
+      }
+      await approveConfiguration(...args);
+    }, session);
+    approved.push({ testId: entry.testId, parameterId: entry.parameterId, revision: config.__v });
+  }
+  return approved;
+}
 module.exports = router;
 module.exports.bulkSchema = bulkSchema;
 module.exports.bulkConfiguration = bulkConfiguration;
+module.exports.bulkApprovalSchema = bulkApprovalSchema;
+module.exports.approveBulkConfiguration = approveBulkConfiguration;

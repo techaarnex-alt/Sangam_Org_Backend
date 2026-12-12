@@ -10,17 +10,25 @@ function resolveParameterUnit(unit, masterUnit) {
   return typeof unit === 'string' && unit.trim() ? unit.trim() : (typeof masterUnit === 'string' ? masterUnit.trim() : '');
 }
 
-function resolveParameterRange(param, master, unitSnapshot, fallbackRange = '') {
-  const direct = String(param?.referenceRange || param?.range || '').trim();
+function resolveParameterRange(param, master, unitSnapshot, fallbackRange = '', { preserveStructure = false } = {}) {
+  const readRange = (record) => {
+    if (preserveStructure && Array.isArray(record?.referenceRanges) && record.referenceRanges.length) return record.referenceRanges;
+    const range = record?.referenceRange || record?.range;
+    if (preserveStructure && range && typeof range === 'object') return range;
+    return typeof range === 'string' ? range.trim() : '';
+  };
+  const direct = readRange(param);
   if (direct) return direct;
-  const masterRange = String(master?.referenceRange || master?.range || '').trim();
+  const masterRange = readRange(master);
   if (masterRange) {
     const masterUnit = String(master?.unit || '').trim();
     if (!unitSnapshot || !masterUnit || normalizeUnit(unitSnapshot) === normalizeUnit(masterUnit)) {
       return masterRange;
     }
   }
-  return String(fallbackRange || '').trim();
+  return preserveStructure && fallbackRange && typeof fallbackRange === 'object'
+    ? fallbackRange
+    : typeof fallbackRange === 'string' ? fallbackRange.trim() : '';
 }
 
 async function loadLinkedMasters(laboratoryId, references, session = null) {

@@ -145,4 +145,4 @@ function calculateReport(report) {
   return new Map(report.items.filter((row) => row.formulaSnapshot).map((row) => [rowKey(row), resolve(row)]));
 }
 
-module.exports = { calculateReport };
+module.exports = { calculateReport, selectorMatches, clinicalIdentityMatches };

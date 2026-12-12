@@ -161,6 +161,8 @@ const reportSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    interpretation: { type: String, default: '', maxlength: 4000 },
+    reportDesignSnapshot: Object,
     finalizedRevisions: { type: [Object], default: () => [] },
     reopenedAt: {
       type: Date,

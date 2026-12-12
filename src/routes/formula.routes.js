@@ -18,7 +18,7 @@ const { calculate, validateDefinition } = require('../services/formula.service')
 const { adaptFormula } = require('../services/labSeed.service');
 const { FormulaError } = require('../utils/formulaExpression');
 const { id, definition, values, version } = require('../validators/formula.validator');
-const { bulkSchema, bulkConfiguration } = require('./parameterConfiguration.routes');
+const { bulkSchema, bulkConfiguration, bulkApprovalSchema, approveBulkConfiguration } = require('./parameterConfiguration.routes');
 
 router.use(authenticate, authorize(ROLES.ADMINISTRATOR, ROLES.PATHOLOGIST));
 const handle = (fn) => catchAsync(async (req, res) => {
@@ -129,6 +129,8 @@ router.get('/', handle(async (req) => {
     for (const formulaId of new Set([config.draft?.formula?.formulaId, config.approved?.formula?.formulaId].filter(Boolean))) {
       const entries = usages.get(String(formulaId)) || [];
       entries.push({ testId: config.testId, parameterId: config.parameterId,
+        approved: String(config.approved?.formula?.formulaId) === String(formulaId),
+        draft: String(config.draft?.formula?.formulaId) === String(formulaId),
         ...labels.get(JSON.stringify([config.testId, config.parameterId])) });
       usages.set(String(formulaId), entries);
     }
@@ -192,6 +194,8 @@ router.post('/preview', validate(Joi.object({ definition, values: values.require
   handle((req) => calculate(req.body.definition, req.body.values)));
 router.post('/assignments/bulk', validate(bulkSchema), handle((req) =>
   req.body.preview ? bulkConfiguration(req, null) : transaction((session) => bulkConfiguration(req, session))));
+router.post('/assignments/approve-bulk', validate(bulkApprovalSchema),
+  handle((req) => transaction((session) => approveBulkConfiguration(req, session))));
 router.post('/approve-bulk', validate(Joi.object({
   entries: Joi.array().min(1).max(30).unique('formulaId').items(Joi.object({
     formulaId: id.required(), version: version.required(),

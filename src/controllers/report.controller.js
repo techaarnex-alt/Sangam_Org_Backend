@@ -16,6 +16,11 @@ const getReports = catchAsync(async (req, res) => {
   });
 });
 
+const getCurrentReportLayout = catchAsync(async (req, res) => {
+  const design = await reportService.getCurrentReportLayout(req.laboratoryId, req.params.id);
+  return sendSuccess(res, 200, 'Current approved report layout', design);
+});
+
 const getReportById = catchAsync(async (req, res) => {
   const report = await reportService.getReportById(req.laboratoryId, req.params.id);
   return sendSuccess(res, 200, 'Report retrieved successfully', withLegacyOptions(report));
@@ -120,6 +125,7 @@ module.exports = {
   previewResults,
   getReports,
   getReportById,
+  getCurrentReportLayout,
   createReport,
   updateResults,
   finalizeReport,

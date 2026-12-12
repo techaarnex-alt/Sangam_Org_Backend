@@ -93,6 +93,7 @@ router.post(
  *       200:
  *         description: Report details retrieved
  */
+router.get('/:id/current-layout', authenticate, reportController.getCurrentReportLayout);
 router.get('/:id', authenticate, reportController.getReportById);
 
 router.patch(
