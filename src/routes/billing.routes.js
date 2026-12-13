@@ -114,6 +114,7 @@ router.post('/invoices/:id/payments', authenticate, authorize(ROLES.ADMINISTRATO
  *       200:
  *         description: Summary retrieved successfully
  */
+router.get('/billing/business', authenticate, billingController.getBusiness);
 router.get('/billing/summary', authenticate, billingController.getBillingSummary);
 
 module.exports = router;

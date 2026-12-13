@@ -259,7 +259,50 @@ const getBillingSummary = async (laboratoryId, options = {}) => {
   return summary;
 };
 
+const businessDay = date => {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw ApiError.badRequest('Expected a date in YYYY-MM-DD format');
+  }
+  const midnight = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(+midnight) || midnight.toISOString().slice(0, 10) !== date) {
+    throw ApiError.badRequest('Expected a valid date in YYYY-MM-DD format');
+  }
+  return midnight;
+};
+
+const getBusiness = async (laboratoryId, { date, cumulative, from, to }) => {
+  const statement = from !== undefined || to !== undefined;
+  const first = businessDay(statement ? from : date);
+  const last = statement ? businessDay(to) : first;
+  const offset = 330 * 60000;
+  if (statement) {
+    // Last inclusive day, capped at month-end for shorter target months.
+    const limit = new Date(first);
+    limit.setUTCMonth(first.getUTCMonth() + 3, 1);
+    const month = limit.getUTCMonth();
+    limit.setUTCDate(first.getUTCDate() - 1);
+    if (first.getUTCDate() > 1 && limit.getUTCMonth() !== month) limit.setUTCDate(0);
+    if (last < first || last > limit || +last - offset > Date.now()) {
+      throw ApiError.badRequest('Choose up to three months ending on or before today');
+    }
+  }
+  const range = { $lt: new Date(+last - offset + 86400000) };
+  if (statement || cumulative !== 'true') range.$gte = new Date(+first - offset);
+  const report = {
+    path: 'reportId', match: { laboratoryId },
+    select: 'reportNumber patientSnapshot.name doctorSnapshot.name',
+  };
+  const [payments, bills] = await Promise.all([
+    Payment.find({ laboratoryId, paidAt: range }, 'reportId amount method paidAt')
+      .sort({ paidAt: -1 }).populate(report).lean(),
+    Invoice.find({ laboratoryId, createdAt: range }, 'reportId total discount status createdAt invoiceNumber')
+      .sort({ createdAt: -1 }).populate(report).lean(),
+  ]);
+  return { payments, bills };
+};
+
 module.exports = {
+  getBusiness,
   getInvoices,
   createInvoice,
   recordPayment,

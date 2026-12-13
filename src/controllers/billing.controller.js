@@ -31,6 +31,10 @@ const getBillingSummary = catchAsync(async (req, res) => {
 });
 
 module.exports = {
+  getBusiness: catchAsync(async (req, res) => {
+    const result = await billingService.getBusiness(req.laboratoryId, req.query);
+    return sendSuccess(res, 200, 'Business report retrieved', result);
+  }),
   getInvoices,
   createInvoice,
   recordPayment,
