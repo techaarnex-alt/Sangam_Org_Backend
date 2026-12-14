@@ -1,0 +1,62 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const mongoose = require('mongoose');
+const Report = require('../src/models/Report');
+const service = require('../src/services/report.service');
+const { amendReportSchema } = require('../src/validators/report.validator');
+
+test('amending a final report uses the existing revision, validation and audit flow', async t => {
+  const id = () => new mongoose.Types.ObjectId();
+  const laboratoryId = id();
+  const actor = { _id: id(), role: 'pathologist' };
+  const session = {};
+  const events = [];
+  const initial = new Report({
+    laboratoryId, reportNumber: 'TEST-1', patientId: id(), status: 'Final', version: 4,
+    patientSnapshot: { name: 'Test', age: 30, gender: 'Female' },
+    items: [
+      { testNameSnapshot: 'A', value: '12', remark: 'old' },
+      { testNameSnapshot: 'B', value: 'negative', resultConfig: { control: 'select',
+        options: [{ id: 'p', label: 'Positive', value: 'positive', isActive: true }] } },
+    ],
+  });
+  const query = result => ({ select() { return this; }, session(s) {
+    assert.equal(s, session);
+    return this;
+  }, lean: async () => result });
+  t.mock.method(mongoose.connection, 'transaction', execute => execute(session));
+  t.mock.method(Report, 'findOne', () => ({ session: () => Report.hydrate(initial.toObject()) }));
+  t.mock.method(Report.prototype, 'save', async function () { await this.validate(); });
+  t.mock.method(require('../src/models/Patient'), 'findOne', () => query(null));
+  t.mock.method(require('../src/models/ParameterConfiguration'), 'find', () => query([]));
+  t.mock.method(require('../src/models/Laboratory'), 'findById', () => query(null));
+  t.mock.method(require('../src/models/AuditEvent'), 'create', ([event], options) => {
+    assert.equal(options.session, session);
+    events.push(event.action);
+  });
+  const payload = {
+    expectedVersion: 4, reason: 'Correct transcription', reportedOn: '14/12/2026',
+    sampleType: 'Serum', collectedOn: '13/12/2026', interpretation: 'Updated',
+    items: [
+      { reportItemId: String(initial.items[0]._id), value: '15', remark: 'new' },
+      { reportItemId: String(initial.items[1]._id), optionIds: ['p'] },
+    ],
+  };
+  assert.ifError(amendReportSchema.validate(payload).error);
+  assert.ok(amendReportSchema.validate({ ...payload, reason: '' }).error);
+  const amend = changes => service.amendReport(laboratoryId, initial._id, { ...payload, ...changes }, actor);
+  const saved = await amend({});
+  assert.deepEqual(events, ['REOPEN', 'FINALIZE']);
+  assert.equal(saved.status, 'Final');
+  assert.equal(saved.version, 6);
+  assert.equal(saved.finalizedRevisions[0].items[0].value, '12');
+  assert.equal(saved.items[0].value, '15');
+  assert.equal(saved.items[0].remark, 'new');
+  assert.equal(saved.items[1].value, 'positive');
+  assert.equal(saved.interpretation, payload.interpretation);
+  assert.equal(saved.collectedOn, payload.collectedOn);
+  assert.equal(saved.sampleType, 'Serum');
+  await assert.rejects(amend({ expectedVersion: 3 }), /Report changed/);
+  await assert.rejects(amend({ items: [{ ...payload.items[0], value: '' }] }), /Missing required results/);
+  await assert.rejects(service.amendReport(laboratoryId, initial._id, payload, { role: 'technician' }), /Only an Administrator/);
+});

@@ -22,7 +22,7 @@ const Invoice = require('../models/Invoice');
 const Document = require('../models/Document');
 const ApiError = require('../utils/ApiError');
 const ERROR_CODES = require('../constants/errorCodes');
-const { REPORT_STATUS, DOCUMENT_TYPES } = require('../constants/status');
+const { REPORT_STATUS, DOCUMENT_TYPES, INVOICE_STATUS } = require('../constants/status');
 const { ROLES } = require('../constants/roles');
 const { logAuditEvent } = require('./audit.service');
 const { sortTestsByCatalogueOrder } = require('../utils/catalogueOrder');
@@ -1032,6 +1032,10 @@ const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, r
     throw ApiError.notFound('Report not found', ERROR_CODES.NOT_FOUND);
   }
 
+  return finalizeDocument(laboratoryId, report, data, actor, req);
+};
+
+const finalizeDocument = async (laboratoryId, report, data, actor, req, session = null) => {
   // Authorization check: Only pathologist or administrator can finalize
   if (actor && actor.role !== ROLES.PATHOLOGIST && actor.role !== ROLES.ADMINISTRATOR) {
     throw ApiError.forbidden(
@@ -1052,7 +1056,7 @@ const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, r
 
   const beforeJson = report.toObject();
   hydrateCompatibleSpecimenContexts(report, actorObjectIdFor(actor, report, laboratoryId));
-  await hydrateClinicalRanges(laboratoryId, report);
+  await hydrateClinicalRanges(laboratoryId, report, session);
   applyObservations(report, data.items || [], actor);
   const optionalUnresolved = report.items.filter((item) => item.optional && isCalculatedRow(item) && !isResolvedCalculation(item));
   if (optionalUnresolved.some((item) => !String(item.remark ?? '').trim())) {
@@ -1074,7 +1078,7 @@ const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, r
   }
 
   if (data.interpretation !== undefined) report.interpretation = data.interpretation;
-  report.reportDesignSnapshot = await loadReportDesign(laboratoryId, report.items);
+  report.reportDesignSnapshot = await loadReportDesign(laboratoryId, report.items, session);
   report.$where = { status: report.status };
   report.status = REPORT_STATUS.FINAL;
   report.finalisedAt = new Date();
@@ -1094,6 +1098,7 @@ const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, r
     entityType: 'Report',
     entityId: report._id,
     action: 'FINALIZE',
+    session,
     beforeJson,
     afterJson: report.toObject(),
     req,
@@ -1102,8 +1107,9 @@ const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, r
   return report;
 };
 
-const reopenReport = async (laboratoryId, reportId, { reason }, actor = null, req = null) => {
-  const report = await Report.findOne({ _id: reportId, laboratoryId });
+const reopenReport = async (laboratoryId, reportId, { reason, expectedVersion }, actor = null, req = null, session = null) => {
+  const query = Report.findOne({ _id: reportId, laboratoryId });
+  const report = await (session ? query.session(session) : query);
   if (!report) {
     throw ApiError.notFound('Report not found', ERROR_CODES.NOT_FOUND);
   }
@@ -1119,6 +1125,9 @@ const reopenReport = async (laboratoryId, reportId, { reason }, actor = null, re
     throw ApiError.badRequest('Only finalised reports can be reopened');
   }
 
+  if (expectedVersion != null && expectedVersion !== report.version) {
+    throw ApiError.conflict('Report changed. Reload the report before editing.');
+  }
   if (!reason || reason.trim().length < 5) {
     throw ApiError.badRequest('A reasoned justification of at least 5 characters is required to reopen a finalised report');
   }
@@ -1143,6 +1152,7 @@ const reopenReport = async (laboratoryId, reportId, { reason }, actor = null, re
     entityType: 'Report',
     entityId: report._id,
     action: 'REOPEN',
+    session,
     reason: reason.trim(),
     beforeJson,
     afterJson: report.toObject(),
@@ -1150,6 +1160,40 @@ const reopenReport = async (laboratoryId, reportId, { reason }, actor = null, re
   });
 
   return report;
+};
+
+// Keep the draft, invoice adjustment and both audit events in one transaction.
+const amendReport = async (laboratoryId, reportId, data, actor, req) => {
+  if (![ROLES.ADMINISTRATOR, ROLES.PATHOLOGIST].includes(actor?.role)) {
+    throw ApiError.forbidden('Only an Administrator or Pathologist can amend a final report.');
+  }
+  if (!Number.isInteger(data.expectedVersion)) throw ApiError.badRequest('Report version required.');
+  return mongoose.connection.transaction(async (session) => {
+    const report = await reopenReport(laboratoryId, reportId, data, actor, req, session);
+    if (['sampleType', 'collectedOn'].some(key => data[key] !== undefined && data[key] !== report[key])) {
+      for (const item of report.items) {
+        if (String(item.specimenContext?.method || '').startsWith('sample-collection:')) {
+          item.specimenContext = undefined;
+        }
+      }
+      if (data.sampleType !== undefined) report.sampleType = data.sampleType;
+      if (data.collectedOn !== undefined) report.collectedOn = data.collectedOn;
+    }
+    if (data.fee !== undefined && data.fee !== report.fee) {
+      const invoice = await Invoice.findOne({ laboratoryId, reportId }).session(session);
+      const paid = invoice?.paid ?? report.paid ?? 0;
+      const discount = invoice?.discount ?? report.discount ?? 0;
+      if (data.fee < paid + discount) throw ApiError.badRequest('Fee cannot be less than payments plus discount.');
+      report.fee = data.fee;
+      if (invoice) {
+        invoice.total = data.fee;
+        invoice.balance = Math.round((data.fee - discount - paid) * 100) / 100;
+        invoice.status = !invoice.balance ? INVOICE_STATUS.PAID : paid ? INVOICE_STATUS.PARTIAL : INVOICE_STATUS.PENDING;
+        await invoice.save({ session });
+      }
+    }
+    return finalizeDocument(laboratoryId, report, { ...data, expectedVersion: report.version }, actor, req, session);
+  });
 };
 
 const requestDocument = async (laboratoryId, reportId, options = {}, actor = null, req = null) => {
@@ -1283,6 +1327,7 @@ module.exports = {
   finalizeReport,
   finaliseReport: finalizeReport,
   reopenReport,
+  amendReport,
   requestDocument,
   updateReport,
   reorderReportItems,

@@ -57,6 +57,16 @@ const reopenReportSchema = Joi.object({
   }),
 });
 
+const amendReportSchema = reopenReportSchema.keys({
+  expectedVersion: Joi.number().integer().positive().required(),
+  sampleType: Joi.string().trim().max(100),
+  collectedOn: Joi.string().trim().allow(''),
+  reportedOn: Joi.string().trim().required(),
+  interpretation: Joi.string().trim().max(4000).allow(''),
+  fee: Joi.number().min(0),
+  items: Joi.array().items(resultItemSchema).required(),
+});
+
 const documentRequestSchema = Joi.object({
   withLetterhead: Joi.boolean().default(true),
 });
@@ -125,6 +135,7 @@ module.exports = {
   updateResultsSchema,
   finalizeReportSchema,
   reopenReportSchema,
+  amendReportSchema,
   documentRequestSchema,
   queryReportSchema,
   updateReportSchema,

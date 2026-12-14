@@ -75,6 +75,11 @@ const requestDocument = catchAsync(async (req, res) => {
   return sendSuccess(res, 201, 'Document generated successfully', document);
 });
 
+const amendReport = catchAsync(async (req, res) => {
+  const report = await reportService.amendReport(req.laboratoryId, req.params.id, req.body, req.user, req);
+  return sendSuccess(res, 200, 'Report updated and finalised', withLegacyOptions(report));
+});
+
 const updateReport = catchAsync(async (req, res) => {
   const report = await reportService.updateReport(
     req.laboratoryId,
@@ -130,6 +135,7 @@ module.exports = {
   updateResults,
   finalizeReport,
   reopenReport,
+  amendReport,
   requestDocument,
   updateReport,
   reorderReportItems,

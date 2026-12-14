@@ -10,6 +10,7 @@ const {
   updateResultsSchema,
   finalizeReportSchema,
   reopenReportSchema,
+  amendReportSchema,
   documentRequestSchema,
   queryReportSchema,
   updateReportSchema,
@@ -95,6 +96,9 @@ router.post(
  */
 router.get('/:id/current-layout', authenticate, reportController.getCurrentReportLayout);
 router.get('/:id', authenticate, reportController.getReportById);
+
+router.patch('/:id/amend', authenticate, authorize(ROLES.ADMINISTRATOR, ROLES.PATHOLOGIST),
+  validateRequest(amendReportSchema), reportController.amendReport);
 
 router.patch(
   '/:id',
