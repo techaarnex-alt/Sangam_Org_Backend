@@ -76,4 +76,30 @@ test('amending a final report uses the existing revision, validation and audit f
   assert.equal(complete.finalResultIds.length, 2);
   assert.equal(complete.finalizedRevisions.at(-1).finalResultIds.length, 1);
   await assert.rejects(service.amendReport(laboratoryId, initial._id, payload, { role: 'technician' }), /Only an Administrator/);
+
+  const bun = require('../src/constants/formulaDrafts').find(entry => entry.key === 'bun');
+  initial.items.push(
+    { bookedServiceId: 'kft', parameterDefId: 'urea', testNameSnapshot: 'Blood Urea', unitSnapshot: 'mg/dL' },
+    { bookedServiceId: 'kft', parameterDefId: 'bun', testNameSnapshot: 'BUN', unitSnapshot: 'mg/dL',
+      formulaSnapshot: {
+        definition: { ...bun, expression: 'serumUrea * 0.467',
+          dependencies: [{ variable: 'serumUrea', requiredUnit: 'mg/dL' }] },
+        bindings: [{ variable: 'serumUrea', parameterId: 'urea' }],
+      } },
+  );
+  const revise = changes => amend({ expectedVersion: initial.version, allowPartial: true, ...changes });
+  await assert.rejects(revise({ allowPartial: false }), /Missing serumUrea/);
+  const pending = await revise({});
+  assert.equal(pending.isPartial, true);
+  assert.equal(pending.items.length, 4);
+  assert.equal(pending.finalResultIds.length, 2);
+  assert.equal(pending.items[3].value, '');
+  const withUrea = { items: [...payload.items, { reportItemId: String(initial.items[2]._id), value: '40' }] };
+  const calculated = await revise(withUrea);
+  assert.equal(calculated.items[3].value, '18.68');
+  assert.equal(calculated.isPartial, false);
+  initial.items[2].unitSnapshot = 'g/dL';
+  await assert.rejects(revise(withUrea), /Calculation details/);
+  initial.items[2].parameterDefId = 'unlinked';
+  await assert.rejects(revise({}), /Matching booked parameter not found/);
 });

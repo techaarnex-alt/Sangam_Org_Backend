@@ -1064,9 +1064,22 @@ const finalizeDocument = async (laboratoryId, report, data, actor, req, session 
   }
   const missingItems = report.items.filter((item) => (!item.optional || item.resultConfig?.required) &&
     (isCalculatedRow(item) ? !isResolvedCalculation(item) : !String(item.value ?? '').trim()));
-  if (missingItems.length && (data.allowPartial !== true || missingItems.some(isCalculatedRow))) {
-    const missingNames = missingItems.map((item) => item.testNameSnapshot);
-    const calculationIssues = missingItems.filter(isCalculatedRow)
+  // Only omit calculations waiting on a linked manual result in this partial report.
+  // Missing mappings and specimen mismatches can also have status PENDING_INPUTS.
+  const omittedInputs = new Set(missingItems.filter(item => !isCalculatedRow(item))
+    .map(item => String(item._id)));
+  const blocked = missingItems.filter(item => {
+    if (data.allowPartial !== true) return true;
+    if (!isCalculatedRow(item)) return false;
+    const calc = item.calculation;
+    if (calc?.status !== 'PENDING_INPUTS' || calc.dependencyIssues?.length) return true;
+    const blankInputs = Object.entries(calc.inputs || {}).filter(([, input]) =>
+      !String(input?.value ?? '').trim());
+    return !blankInputs.length || blankInputs.some(([key]) => !omittedInputs.has(calc.sourceIds?.[key]));
+  });
+  if (blocked.length) {
+    const missingNames = blocked.map((item) => item.testNameSnapshot);
+    const calculationIssues = blocked.filter(isCalculatedRow)
       .map((item) => item.testNameSnapshot + ' (' + (item.calculation?.message || 'Approved calculation is unavailable') + ')');
     throw new ApiError(
       400,
