@@ -1062,9 +1062,9 @@ const finalizeDocument = async (laboratoryId, report, data, actor, req, session 
   if (optionalUnresolved.some((item) => !String(item.remark ?? '').trim())) {
     throw ApiError.badRequest('Record a reason in the remarks for each unresolved optional calculation before finalizing.');
   }
-  const missingItems = report.items.filter((item) => !item.optional &&
+  const missingItems = report.items.filter((item) => (!item.optional || item.resultConfig?.required) &&
     (isCalculatedRow(item) ? !isResolvedCalculation(item) : !String(item.value ?? '').trim()));
-  if (missingItems.length > 0) {
+  if (missingItems.length && (data.allowPartial !== true || missingItems.some(isCalculatedRow))) {
     const missingNames = missingItems.map((item) => item.testNameSnapshot);
     const calculationIssues = missingItems.filter(isCalculatedRow)
       .map((item) => item.testNameSnapshot + ' (' + (item.calculation?.message || 'Approved calculation is unavailable') + ')');
@@ -1076,6 +1076,12 @@ const finalizeDocument = async (laboratoryId, report, data, actor, req, session 
       { missingTests: missingNames }
     );
   }
+  const filled = report.items.filter(item => String(item.value ?? '').trim());
+  if (!filled.length) {
+    throw ApiError.badRequest('Enter at least one result before finalising.');
+  }
+  report.finalResultIds = filled.map(item => String(item._id));
+  report.isPartial = missingItems.length > 0;
 
   if (data.interpretation !== undefined) report.interpretation = data.interpretation;
   report.reportDesignSnapshot = await loadReportDesign(laboratoryId, report.items, session);
@@ -1136,10 +1142,13 @@ const reopenReport = async (laboratoryId, reportId, { reason, expectedVersion },
 
   report.status = REPORT_STATUS.DRAFT;
   report.finalizedRevisions.push({
+    finalResultIds: report.finalResultIds, isPartial: report.isPartial,
     version: report.version, reportedOn: report.reportedOn, finalisedAt: report.finalisedAt,
     finalisedBy: report.finalisedBy, interpretation: report.interpretation, reportDesignSnapshot: report.reportDesignSnapshot,
     patientSnapshot: report.patientSnapshot?.toObject(), items: report.items.map((item) => item.toObject()), calculationInputs: report.calculationInputs,
   });
+  report.finalResultIds = undefined;
+  report.isPartial = false;
   report.reopenedAt = new Date();
   report.reopenedBy = actor?._id || null;
   report.reopenReason = reason.trim();

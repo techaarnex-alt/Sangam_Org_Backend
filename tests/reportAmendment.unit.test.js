@@ -58,5 +58,22 @@ test('amending a final report uses the existing revision, validation and audit f
   assert.equal(saved.sampleType, 'Serum');
   await assert.rejects(amend({ expectedVersion: 3 }), /Report changed/);
   await assert.rejects(amend({ items: [{ ...payload.items[0], value: '' }] }), /Missing required results/);
+  const partial = await amend({ allowPartial: true, items: [
+    { ...payload.items[0], value: '0' },
+    { ...payload.items[1], optionIds: [] },
+  ] });
+  assert.equal(partial.isPartial, true);
+  assert.deepEqual([...partial.finalResultIds], [payload.items[0].reportItemId]);
+  assert.equal(partial.items.length, 2);
+  assert.equal(partial.items[1].value, '');
+  await assert.rejects(amend({ allowPartial: true, items: [
+    { ...payload.items[0], value: '' },
+    { ...payload.items[1], optionIds: [] },
+  ] }), /at least one result/);
+  initial.set(partial.toObject());
+  const complete = await amend({ expectedVersion: partial.version });
+  assert.equal(complete.isPartial, false);
+  assert.equal(complete.finalResultIds.length, 2);
+  assert.equal(complete.finalizedRevisions.at(-1).finalResultIds.length, 1);
   await assert.rejects(service.amendReport(laboratoryId, initial._id, payload, { role: 'technician' }), /Only an Administrator/);
 });

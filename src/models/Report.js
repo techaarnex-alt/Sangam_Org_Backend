@@ -97,6 +97,8 @@ const reportSchema = new mongoose.Schema(
       default: [],
     },
     items: [reportItemSchema],
+    finalResultIds: { type: [String], default: undefined },
+    isPartial: { type: Boolean, default: false },
     calculationInputs: {
       type: [new mongoose.Schema({
         outputItemId: { type: mongoose.Schema.Types.ObjectId, required: true },

@@ -44,6 +44,7 @@ const updateResultsSchema = Joi.object({
 });
 
 const finalizeReportSchema = Joi.object({
+  allowPartial: Joi.boolean().default(false),
   interpretation: Joi.string().trim().max(4000).allow(''),
   items: Joi.array().items(resultItemSchema).default([]),
   expectedVersion: Joi.number().integer(),
@@ -58,6 +59,7 @@ const reopenReportSchema = Joi.object({
 });
 
 const amendReportSchema = reopenReportSchema.keys({
+  allowPartial: Joi.boolean().default(false),
   expectedVersion: Joi.number().integer().positive().required(),
   sampleType: Joi.string().trim().max(100),
   collectedOn: Joi.string().trim().allow(''),
