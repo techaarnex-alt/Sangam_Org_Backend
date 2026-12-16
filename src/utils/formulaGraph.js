@@ -52,16 +52,16 @@ function calculateReport(report) {
           (candidate.reportId && row.reportId ? String(candidate.reportId) === String(row.reportId) : true));
         const hasExactBooked = binding.sourceType !== 'required-measurement' &&
           report.items.some((candidate) => sameScope(candidate) && selectorMatches(binding, candidate));
-        const matches = binding.sourceType === 'required-measurement' ? [] : report.items.filter((candidate) =>
+        const booked = binding.sourceType === 'required-measurement' ? [] : report.items.filter((candidate) =>
           sameScope(candidate) &&
-          (candidate.formulaSnapshot || String(candidate.value ?? '').trim() !== '') &&
           (hasExactBooked ? selectorMatches(binding, candidate) : clinicalIdentityMatches(binding, candidate, dependency)));
-        const bookedWithoutValue = !matches.length && binding.sourceType !== 'required-measurement' && (hasExactBooked ||
-          report.items.some((candidate) => sameScope(candidate) && clinicalIdentityMatches(binding, candidate, dependency)));
+        const matches = booked.filter(candidate => candidate.formulaSnapshot || String(candidate.value ?? '').trim());
         const selected = row.calculationSourceSelections?.[dependency.variable];
         const compatible = selected ? matches.filter((candidate) => rowKey(candidate) === selected) : matches;
         if (selected && !compatible.length) {
-          dependencyIssues.push({ variable: dependency.variable, message: 'Previously selected observation is unavailable for ' + label + '.' });
+          const blank = booked.find(candidate => rowKey(candidate) === selected);
+          dependencyIssues.push({ variable: dependency.variable, blankSourceId: blank && rowKey(blank),
+            message: 'Previously selected observation is unavailable for ' + label + '.' });
           continue;
         }
         const evidence = (report.calculationInputs || []).find((entry) => String(entry.outputItemId) === key &&
@@ -88,8 +88,10 @@ function calculateReport(report) {
           sourceIds[dependency.variable] = String(evidence._id);
           values[dependency.variable] = { value: evidence.value, unit: evidence.unit,
             label: binding.sourceName, parameterId: binding.parameterId || binding.masterTestId };
-        } else if (bookedWithoutValue) {
-          dependencyIssues.push({ variable: dependency.variable, message: 'Enter ' + label + ' in Result Entry.' });
+        } else if (booked.length) {
+          dependencyIssues.push({ variable: dependency.variable,
+            blankSourceId: booked.length === 1 ? rowKey(booked[0]) : undefined,
+            message: 'Enter ' + label + ' in Result Entry.' });
         } else {
           dependencyIssues.push({ variable: dependency.variable, message: 'Waiting for a booked measurement with matching specimen details for ' + label + '.' });
         }

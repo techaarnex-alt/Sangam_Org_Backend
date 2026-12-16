@@ -1026,6 +1026,40 @@ const isCalculatedRow = (item) => Boolean(item.formulaSnapshot || item.resultCon
 const isResolvedCalculation = (item) => Boolean(item.formulaSnapshot &&
   String(item.value ?? '').trim() && ['CALCULATED', 'OVERRIDDEN'].includes(item.calculation?.status));
 
+// Follow actual report item IDs, including optional inputs and chained calculations.
+// Only blank manual observations can start an omission chain.
+function partialOmissions(items) {
+  const omitted = new Set();
+  const pending = [];
+  for (const item of items) {
+    if (String(item.value ?? '').trim()) continue;
+    const id = String(item._id);
+    if (!isCalculatedRow(item)) {
+      omitted.add(id);
+      continue;
+    }
+    const calc = item.calculation;
+    if (calc?.status !== 'PENDING_INPUTS') continue;
+    const issues = calc.dependencyIssues || [];
+    // Unmapped, ambiguous or incompatible measurements have no verified blank source.
+    if (issues.some(issue => !issue.blankSourceId)) continue;
+    const sources = Object.entries(calc.inputs || {})
+      .filter(([, input]) => !String(input?.value ?? '').trim())
+      .map(([key]) => calc.sourceIds?.[key]);
+    sources.push(...issues.map(issue => issue.blankSourceId));
+    if (sources.length) pending.push({ id, sources });
+  }
+  // Report display order may put A/G Ratio before Globulin.
+  let previousSize;
+  do {
+    previousSize = omitted.size;
+    for (const { id, sources } of pending) {
+      if (sources.every(source => omitted.has(source))) omitted.add(id);
+    }
+  } while (omitted.size !== previousSize);
+  return omitted;
+}
+
 const finalizeReport = async (laboratoryId, reportId, data = {}, actor = null, req = null) => {
   const report = await Report.findOne({ _id: reportId, laboratoryId });
   if (!report) {
@@ -1058,25 +1092,15 @@ const finalizeDocument = async (laboratoryId, report, data, actor, req, session 
   hydrateCompatibleSpecimenContexts(report, actorObjectIdFor(actor, report, laboratoryId));
   await hydrateClinicalRanges(laboratoryId, report, session);
   applyObservations(report, data.items || [], actor);
-  const optionalUnresolved = report.items.filter((item) => item.optional && isCalculatedRow(item) && !isResolvedCalculation(item));
+  const omitted = data.allowPartial === true ? partialOmissions(report.items) : new Set();
+  const optionalUnresolved = report.items.filter((item) => item.optional && isCalculatedRow(item) &&
+    !isResolvedCalculation(item) && !omitted.has(String(item._id)));
   if (optionalUnresolved.some((item) => !String(item.remark ?? '').trim())) {
     throw ApiError.badRequest('Record a reason in the remarks for each unresolved optional calculation before finalizing.');
   }
   const missingItems = report.items.filter((item) => (!item.optional || item.resultConfig?.required) &&
     (isCalculatedRow(item) ? !isResolvedCalculation(item) : !String(item.value ?? '').trim()));
-  // Only omit calculations waiting on a linked manual result in this partial report.
-  // Missing mappings and specimen mismatches can also have status PENDING_INPUTS.
-  const omittedInputs = new Set(missingItems.filter(item => !isCalculatedRow(item))
-    .map(item => String(item._id)));
-  const blocked = missingItems.filter(item => {
-    if (data.allowPartial !== true) return true;
-    if (!isCalculatedRow(item)) return false;
-    const calc = item.calculation;
-    if (calc?.status !== 'PENDING_INPUTS' || calc.dependencyIssues?.length) return true;
-    const blankInputs = Object.entries(calc.inputs || {}).filter(([, input]) =>
-      !String(input?.value ?? '').trim());
-    return !blankInputs.length || blankInputs.some(([key]) => !omittedInputs.has(calc.sourceIds?.[key]));
-  });
+  const blocked = missingItems.filter(item => !omitted.has(String(item._id)));
   if (blocked.length) {
     const missingNames = blocked.map((item) => item.testNameSnapshot);
     const calculationIssues = blocked.filter(isCalculatedRow)

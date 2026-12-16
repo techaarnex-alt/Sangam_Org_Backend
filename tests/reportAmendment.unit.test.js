@@ -29,6 +29,7 @@ test('amending a final report uses the existing revision, validation and audit f
   t.mock.method(Report.prototype, 'save', async function () { await this.validate(); });
   t.mock.method(require('../src/models/Patient'), 'findOne', () => query(null));
   t.mock.method(require('../src/models/ParameterConfiguration'), 'find', () => query([]));
+  t.mock.method(require('../src/models/ParameterConfiguration'), 'findOne', () => query(null));
   t.mock.method(require('../src/models/Laboratory'), 'findById', () => query(null));
   t.mock.method(require('../src/models/AuditEvent'), 'create', ([event], options) => {
     assert.equal(options.session, session);
@@ -102,4 +103,59 @@ test('amending a final report uses the existing revision, validation and audit f
   await assert.rejects(revise(withUrea), /Calculation details/);
   initial.items[2].parameterDefId = 'unlinked';
   await assert.rejects(revise({}), /Matching booked parameter not found/);
+
+  await t.test('partial reports can omit a blank input from another panel with matching specimen', async () => {
+    const specimenContext = { specimenId: 'sample', specimenType: 'serum',
+      collectedAt: '2026-01-01T00:00:00Z', method: 'test', recordedBy: actor._id, recordedAt: new Date() };
+    const source = initial.items[2];
+    const output = initial.items[3];
+    source.bookableTestId = 'other-panel';
+    source.bookedServiceId = 'other-service';
+    source.unitSnapshot = 'mg/dL';
+    source.specimenContext = specimenContext;
+    output.specimenContext = specimenContext;
+    output.formulaSnapshot.bindings = [{ variable: 'serumUrea', sourceType: 'cross-service',
+      sourceTestId: 'other-panel', parameterId: 'unlinked' }];
+    await assert.rejects(revise({ allowPartial: false }), /Calculation details/);
+    const skipped = await revise({});
+    assert.equal(skipped.isPartial, true);
+    assert.equal(skipped.finalResultIds.length, 2);
+    assert.equal((await revise(withUrea)).items[3].value, '18.68');
+    source.specimenContext.specimenId = 'different';
+    await assert.rejects(revise({}), /Calculation details/);
+  });
+
+  await t.test('partial LFT omits chained results only for blank linked inputs', async () => {
+    const drafts = require('../src/constants/formulaDrafts');
+    const row = (name, parameterDefId, value = '') => ({
+      bookedServiceId: 'lft', testNameSnapshot: name, parameterDefId, value, unitSnapshot: 'g/dL',
+    });
+    const formula = (key, variables) => ({
+      definition: drafts.find(entry => entry.key === key),
+      bindings: variables.map(variable => ({ variable, parameterId: variable })),
+    });
+    initial.items.splice(2);
+    initial.items.push(
+      { ...row('A/G Ratio', 'ratio'), unitSnapshot: '', formulaSnapshot: formula('ag-ratio', ['albumin', 'globulin']) },
+      { ...row('Globulin', 'globulin'), formulaSnapshot: formula('globulin', ['protein', 'albumin']) },
+      { ...row('Total Protein', 'protein'), optional: true },
+      row('Serum Albumin', 'albumin'),
+    );
+    await assert.rejects(revise({ allowPartial: false }), /Missing required results/);
+    const blank = await revise({});
+    assert.equal(blank.isPartial, true);
+    assert.equal(blank.finalResultIds.length, 2);
+    assert.equal(blank.items.length, 6);
+    initial.items[5].value = '4.2';
+    const pendingRatio = await revise({});
+    assert.equal(pendingRatio.finalResultIds.length, 3);
+    assert.equal(pendingRatio.items[2].value, '');
+    initial.items[4].value = '7.2';
+    const full = await revise({});
+    assert.equal(full.isPartial, false);
+    assert.equal(full.items[3].value, '3.00');
+    assert.equal(full.items[2].value, '1.40');
+    initial.items[4].value = '2';
+    await assert.rejects(revise({}), /Calculation details/);
+  });
 });
